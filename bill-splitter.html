@@ -1,0 +1,54 @@
+<div class="tool-modal bill-splitter-modal" id="billSplitterModal" role="dialog" aria-modal="true" aria-labelledby="billSplitterTitle" hidden>
+  <div class="modal-backdrop" data-close-bill-splitter></div>
+  <section class="bill-splitter-panel">
+    <header class="bill-splitter-header">
+      <div>
+        <p class="section-kicker">EVERYDAY TOOL</p>
+        <h2 id="billSplitterTitle">Bill Splitter</h2>
+      </div>
+      <button class="modal-close" type="button" data-close-bill-splitter aria-label="Close bill splitter">×</button>
+    </header>
+
+    <p class="bill-splitter-intro">Add tax and tip, then split the total. Enter amounts in your bill’s currency.</p>
+    <div class="bill-splitter-fields">
+      <label for="billSubtotal">Bill subtotal
+        <input id="billSubtotal" type="number" min="0" max="999999999" step="0.01" value="0" inputmode="decimal">
+      </label>
+      <label for="billTaxRate">Tax (%)
+        <input id="billTaxRate" type="number" min="0" max="100" step="0.01" value="0" inputmode="decimal">
+      </label>
+      <label for="billTipRate">Tip (%)
+        <input id="billTipRate" type="number" min="0" max="100" step="0.01" value="15" inputmode="decimal">
+      </label>
+      <label for="billDiners">People
+        <input id="billDiners" type="number" min="1" max="50" step="1" value="2" inputmode="numeric">
+      </label>
+    </div>
+
+    <p class="bill-splitter-note">Tax and tip are calculated from the subtotal. Any leftover cents are shared one at a time.</p>
+    <label class="bill-splitter-custom-toggle" for="billCustomMode">
+      <input id="billCustomMode" type="checkbox">
+      <span>Customize each person’s share</span>
+    </label>
+    <section class="bill-splitter-results" id="billResults" aria-label="Bill breakdown">
+      <dl>
+        <div><dt>Subtotal</dt><dd id="billSubtotalResult">0.00</dd></div>
+        <div><dt>Tax</dt><dd id="billTax">0.00</dd></div>
+        <div><dt>Tip</dt><dd id="billTip">0.00</dd></div>
+        <div class="bill-splitter-total"><dt>Total</dt><dd id="billTotal">0.00</dd></div>
+      </dl>
+      <div id="billEqualSplitSection">
+        <h3>Each person pays</h3>
+        <ul id="billShares" aria-live="polite"></ul>
+      </div>
+      <section id="billCustomSplitSection" aria-labelledby="billCustomSplitTitle" hidden>
+        <h3 id="billCustomSplitTitle">Assign each person’s amount</h3>
+        <p>Names are optional. Shares must add up to the total before you can copy the summary.</p>
+        <div class="bill-splitter-custom-rows" id="billCustomShares"></div>
+        <p class="bill-splitter-custom-sum" id="billCustomSum" role="status" aria-live="polite" aria-atomic="true"></p>
+      </section>
+    </section>
+    <p class="bill-splitter-status" id="billStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+    <button class="bill-splitter-copy" id="billCopy" type="button">Copy split summary</button>
+  </section>
+</div>

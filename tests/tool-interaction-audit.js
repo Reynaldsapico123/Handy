@@ -79,6 +79,18 @@ async function run() {
           readiness: "unit-converter"
         },
         {
+          name: "Bill Splitter",
+          selector: '#toolGrid button[aria-label="Open Bill Splitter"]',
+          modal: "#billSplitterModal",
+          readiness: "bill-splitter"
+        },
+        {
+          name: "Recipe Scaler",
+          selector: '#toolGrid button[aria-label="Open Recipe Scaler"]',
+          modal: "#recipeScalerModal",
+          readiness: "recipe-scaler"
+        },
+        {
           name: "World Clock",
           selector: '#toolGrid button[aria-label="Open World Clock"]',
           modal: "#worldClockModal",
@@ -111,6 +123,7 @@ async function run() {
       ];
 
       for (const [index, tool] of tools.entries()) {
+        await page.evaluate((pageId) => window.navigateHandyPage(pageId), tool.name === "Guides" ? "learn" : "tools");
         const marker = `handy-tool-open-${index}`;
         await page.evaluate(({ selector, markerName }) => {
           const button = document.querySelector(selector);
@@ -137,6 +150,16 @@ async function run() {
             return visible("#unitConverterModal")
               && document.querySelectorAll("#unitFrom option").length >= 2
               && Boolean(result && result.value.trim() !== "");
+          }
+          if (readiness === "bill-splitter") {
+            return visible("#billSplitterModal")
+              && Boolean(document.querySelector("#billTotal"))
+              && !document.querySelector("#billCopy").disabled;
+          }
+          if (readiness === "recipe-scaler") {
+            return visible("#recipeScalerModal")
+              && Boolean(document.querySelector("#recipeIngredientRows .recipe-ingredient-row"))
+              && document.querySelector("#recipeCopy").disabled;
           }
           if (readiness === "world-clock") {
             return visible("#worldClockModal")

@@ -2,24 +2,30 @@
   const modalSelectors = [
     "#calculatorModal",
     "#unitConverterModal",
+    "#billSplitterModal",
+    "#recipeScalerModal",
     "#timerModal",
     "#guidesModal",
     "#worldClockModal",
     "#currencyModal",
     "#qrModal",
     "#commandPalette",
-    "#welcomeModal"
+    "#welcomeModal",
+    "#accountModal"
   ];
   const closeButtonSelector = [
     "[data-close-modal]",
     "[data-close-unit]",
+    "[data-close-bill-splitter]",
+    "[data-close-recipe-scaler]",
     "[data-close-timer]",
     "[data-close-guides]",
     "[data-close-world-clock]",
     "[data-close-currency]",
     "[data-close-qr]",
     "[data-close-command]",
-    "[data-close-welcome]"
+    "[data-close-welcome]",
+    "[data-close-account]"
   ].join(", ");
 
   let activeModal = null;

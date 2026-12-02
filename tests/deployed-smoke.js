@@ -50,14 +50,17 @@ async function run() {
     const policy = response.headers()["content-security-policy"];
     assert(policy, "The deployment is missing the Content Security Policy header.");
     assert.match(policy, /default-src 'self'/);
-    assert.match(policy, /connect-src 'self' https:\/\/open\.er-api\.com/);
+    assert.match(
+      policy,
+      /connect-src 'self' https:\/\/open\.er-api\.com https:\/\/llpdsgvnhggzydbhvjjm\.supabase\.co/
+    );
     const permissionsPolicy = response.headers()["permissions-policy"];
     assert(permissionsPolicy, "The deployment is missing the Permissions Policy header.");
     assert.match(permissionsPolicy, /camera=\(self\)/);
     assert.match(permissionsPolicy, /geolocation=\(\)/);
     assert.match(permissionsPolicy, /microphone=\(\)/);
     assert.strictEqual(await page.title(), "Handy — Everyday tools for everyone");
-    assert.strictEqual(await page.locator(".tool-card").count(), 6);
+    assert.strictEqual(await page.locator(".tool-card").count(), 8);
     const liveBuildId = await page.evaluate(() =>
       document.querySelector('meta[name="handy-build"]')?.content || "unknown"
     );
@@ -75,9 +78,12 @@ async function run() {
     await page.waitForSelector("#timerModal:not([hidden])");
     await page.keyboard.press("Escape");
 
+    await page.evaluate(() => window.navigateHandyPage("tools"));
+
     for (const [buttonName, modalSelector] of [
       ["Open Calculator", "#calculatorModal"],
       ["Open Unit Converter", "#unitConverterModal"],
+      ["Open Bill Splitter", "#billSplitterModal"],
       ["Open World Clock", "#worldClockModal"],
       ["Open Currency Exchange", "#currencyModal"]
     ]) {
@@ -93,11 +99,13 @@ async function run() {
       await page.locator(modalSelector).waitFor({ state: "hidden" });
     }
 
+    await page.evaluate(() => window.navigateHandyPage("learn"));
     await page.click(".learn-link");
     await page.waitForSelector("#guidesModal:not([hidden])");
     await page.keyboard.press("Escape");
     await page.locator("#guidesModal").waitFor({ state: "hidden" });
 
+    await page.evaluate(() => window.navigateHandyPage("tools"));
     await page.getByRole("button", { name: "Scan QR code" }).click();
     await page.waitForSelector("#qrModal:not([hidden])");
     await page.waitForSelector("#qrScanTab");
@@ -137,6 +145,7 @@ async function run() {
     assert(await page.locator("#toolCustomizerList").isVisible());
     await page.click("#resetToolLayout");
 
+    await page.evaluate(() => window.navigateHandyPage("savedTools"));
     await page.locator(".backup-settings summary").click();
     const downloadPromise = page.waitForEvent("download");
     await page.click("#exportSettingsBackup");

@@ -16,12 +16,15 @@ const mimeTypes = {
 const accessibilityTargets = [
   { name: "Calculator", trigger: '#toolGrid button[aria-label="Open Calculator"]', modal: "#calculatorModal" },
   { name: "Unit Converter", trigger: '#toolGrid button[aria-label="Open Unit Converter"]', modal: "#unitConverterModal" },
+  { name: "Bill Splitter", trigger: '#toolGrid button[aria-label="Open Bill Splitter"]', modal: "#billSplitterModal" },
+  { name: "Recipe Scaler", trigger: '#toolGrid button[aria-label="Open Recipe Scaler"]', modal: "#recipeScalerModal" },
   { name: "World Clock", trigger: '#toolGrid button[aria-label="Open World Clock"]', modal: "#worldClockModal" },
   { name: "Currency", trigger: '#toolGrid button[aria-label="Open Currency Exchange"]', modal: "#currencyModal" },
   { name: "Timer", trigger: '#toolGrid button[aria-label="Open Timer and Stopwatch"]', modal: "#timerModal" },
   { name: "QR Code Maker", trigger: '#toolGrid button[aria-label="Open QR Code Maker"]', modal: "#qrModal" },
   { name: "QR Scanner", trigger: "#qrScanShortcut", modal: "#qrModal" },
-  { name: "Helpful guides", trigger: ".learn-link", modal: "#guidesModal" }
+  { name: "Helpful guides", trigger: ".learn-link", modal: "#guidesModal" },
+  { name: "Handy account", trigger: "#accountButton", modal: "#accountModal" }
 ];
 function getAccessibilityTarget(name) {
   const target = accessibilityTargets.find((item) => item.name === name);
@@ -30,6 +33,11 @@ function getAccessibilityTarget(name) {
 }
 
 async function openAccessibilityTarget(page, target) {
+  if (target.name === "Helpful guides") {
+    await page.evaluate(() => window.navigateHandyPage("learn"));
+  } else if (target.modal !== "#accountModal") {
+    await page.evaluate(() => window.navigateHandyPage("tools"));
+  }
   await page.locator(target.trigger).click();
   const modal = page.locator(target.modal);
   await modal.waitFor({ state: "visible" });
@@ -118,6 +126,24 @@ async function run() {
     await page.addInitScript(() => {
       localStorage.setItem("handy-welcome-dismissed", "true");
       sessionStorage.setItem("handy-update-dismissed", "true");
+      window.__qualityAccountSession = null;
+      window.supabase = {
+        createClient: () => ({
+          auth: {
+            getSession: async () => ({ data: { session: window.__qualityAccountSession } }),
+            onAuthStateChange: () => ({
+              data: { subscription: { unsubscribe() {} } }
+            })
+          },
+          from: () => ({
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { is_premium: false }, error: null })
+              })
+            })
+          })
+        })
+      };
     });
     let currencyApiMode = "success";
     await page.route("https://open.er-api.com/v6/latest/USD", async (route) => {
@@ -286,7 +312,39 @@ async function run() {
             );
           }
           await assertAccessible(page, `${viewport.name}, ${theme}, ${target.name} dialog`, target.modal);
+          if (target.name === "Handy account") {
+            if (await page.locator("#accountTitle").textContent() !== "Create your account") {
+              await page.click("#accountModeSwitch");
+            }
+            await assertAccessible(page, `${viewport.name}, ${theme}, account sign-up form`, target.modal);
+            await page.click("#accountModeSwitch");
+            await assertAccessible(page, `${viewport.name}, ${theme}, account sign-in form`, target.modal);
+            await page.click("#accountForgotPassword");
+            await assertAccessible(page, `${viewport.name}, ${theme}, account password-reset form`, target.modal);
+          }
           await closeAccessibilityTarget(page, modal);
+        }
+
+        if (viewport.name === "desktop" && theme === "light") {
+          await page.evaluate(() => {
+            window.__qualityAccountSession = {
+              user: { id: "quality-user", email: "quality@example.test" }
+            };
+          });
+          const accountModal = await openAccessibilityTarget(
+            page,
+            getAccessibilityTarget("Handy account")
+          );
+          await assertAccessible(page, "signed-in account dialog", "#accountModal");
+          await page.locator("#accountSyncConflict").evaluate((conflict) => {
+            conflict.hidden = false;
+          });
+          await assertAccessible(page, "sync conflict choices dialog", "#accountModal");
+          await page.locator("#accountSyncConflict").evaluate((conflict) => {
+            conflict.hidden = true;
+          });
+          await closeAccessibilityTarget(page, accountModal);
+          await page.evaluate(() => { window.__qualityAccountSession = null; });
         }
 
         const calculator = getAccessibilityTarget("Calculator");

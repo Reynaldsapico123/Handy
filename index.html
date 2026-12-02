@@ -7,8 +7,8 @@
   <meta name="handy-version" content="1.0.0">
   <meta name="handy-build" content="development">
   <meta name="handy-production-url" content="https://handy-6on.pages.dev">
-  <meta name="description" content="Handy brings useful everyday tools—calculator, unit converter, timer, world clock, currency exchange, and QR maker—into one simple website.">
-  <meta name="keywords" content="calculator, unit converter, timer, stopwatch, world clock, currency exchange, QR code maker">
+  <meta name="description" content="Handy brings useful everyday tools—calculator, unit converter, bill splitter, recipe scaler, timer, world clock, currency exchange, and QR maker—into one simple website.">
+  <meta name="keywords" content="calculator, unit converter, bill splitter, recipe scaler, cooking measurements, timer, stopwatch, world clock, currency exchange, QR code maker">
   <meta name="author" content="Handy">
   <meta property="og:title" content="Handy — Everyday tools for everyone">
   <meta property="og:description" content="Simple everyday tools for work, travel, learning, and life.">
@@ -22,13 +22,6 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="calculator.css">
-  <link rel="stylesheet" href="unit-converter.css">
-  <link rel="stylesheet" href="timer.css">
-  <link rel="stylesheet" href="guides.css">
-  <link rel="stylesheet" href="world-clock.css">
-  <link rel="stylesheet" href="currency.css">
-  <link rel="stylesheet" href="qr-code.css">
 </head>
 <body>
   <a class="skip-link" href="#mainContent">Skip to main content</a>
@@ -42,10 +35,11 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
-        <a class="active" href="#">Home</a>
-        <a href="#tools">Tools</a>
-        <a href="#travelKit">Travel Kit</a>
-        <a href="#learn">Learn</a>
+        <a class="active" href="#home" data-handy-page-link="home">Home</a>
+        <a href="#tools" data-handy-page-link="tools">Tools</a>
+        <a href="#travelKit" data-handy-page-link="travelKit">Travel Kit</a>
+        <a href="#learn" data-handy-page-link="learn">Learn</a>
+        <a href="#feedback" data-handy-page-link="feedback">Feedback</a>
       </nav>
 
       <div class="nav-actions">
@@ -63,11 +57,12 @@
       </div>
     </div>
     <nav class="mobile-menu" id="mobileMenu" aria-label="Mobile navigation" hidden>
-      <a class="active" href="#">Home</a>
-      <a href="#tools">Tools</a>
-      <a href="#travelKit">Travel Kit</a>
-      <a href="#savedTools">Shortcuts</a>
-      <a href="#learn">Learn</a>
+      <a class="active" href="#home" data-handy-page-link="home">Home</a>
+      <a href="#tools" data-handy-page-link="tools">Tools</a>
+      <a href="#travelKit" data-handy-page-link="travelKit">Travel Kit</a>
+      <a href="#savedTools" data-handy-page-link="savedTools">Shortcuts</a>
+      <a href="#learn" data-handy-page-link="learn">Learn</a>
+      <a href="#feedback" data-handy-page-link="feedback">Feedback</a>
     </nav>
   </header>
 
@@ -77,11 +72,11 @@
   </aside>
 
   <main id="mainContent" tabindex="-1">
-    <section class="hero">
+    <section class="hero handy-page" data-handy-page="home">
       <div class="hero-copy">
         <div class="eyebrow"><span></span> Made for everyday life</div>
         <h1>Everything you need,<br><em>right where you need it.</em></h1>
-        <p>Simple tools for work, travel, learning, and life. No clutter, no sign-ups—just things that help.</p>
+        <p>Simple tools for work, travel, learning, and life. Core tools work without an account; sign in to sync settings or manage trip links.</p>
         <div class="install-app" id="installAppContainer">
           <button class="install-app-button" id="installApp" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
@@ -108,7 +103,7 @@
       </form>
     </section>
 
-    <section class="tools-section" id="tools" tabindex="-1">
+    <section class="tools-section handy-page" id="tools" data-handy-page="tools" tabindex="-1">
       <div class="section-heading">
         <div>
           <p class="section-kicker">POPULAR TOOLS</p>
@@ -145,6 +140,28 @@
             <p>Convert anything in seconds</p>
           </div>
           <button class="card-arrow" type="button" aria-label="Open Unit Converter">→</button>
+        </article>
+
+        <article class="tool-card" data-category="calculate" data-name="bill splitter split bill check restaurant dinner tip tax">
+          <div class="tool-icon mint">
+            <svg viewBox="0 0 24 24"><path d="M4 5.5h16v13H4z"/><path d="M8 9h8M8 12.5h3M8 16h8M15 12.5h1"/></svg>
+          </div>
+          <div class="tool-body">
+            <h3>Bill Splitter</h3>
+            <p>Split dinner fairly, with tax and tip</p>
+          </div>
+          <button class="card-arrow" type="button" aria-label="Open Bill Splitter">→</button>
+        </article>
+
+        <article class="tool-card" data-category="utilities" data-name="recipe scaler cooking ingredients servings portions food">
+          <div class="tool-icon lavender">
+            <svg viewBox="0 0 24 24"><path d="M5 4v7M8 4v7M5 8h3M6.5 11v9M15 4v16M15 4c3 2 4 5 0 8"/></svg>
+          </div>
+          <div class="tool-body">
+            <h3>Recipe Scaler</h3>
+            <p>Adjust ingredient amounts for any serving size</p>
+          </div>
+          <button class="card-arrow" type="button" aria-label="Open Recipe Scaler">→</button>
         </article>
 
         <article class="tool-card" data-category="time" data-name="world clock timezone time countries">
@@ -233,12 +250,20 @@
       </details>
     </section>
 
-    <section class="travel-kit-section" id="travelKit">
+    <section class="travel-kit-section handy-page" id="travelKit" data-handy-page="travelKit">
       <div class="section-heading">
         <div>
           <p class="section-kicker">YOUR TRIP WORKSPACE</p>
           <h2>Travel Kit</h2>
           <p class="travel-kit-intro">Save up to 10 trips on this device. Open each trip’s currency, destination time, travel units, or QR code; its QR includes the trip details you choose to share.</p>
+        </div>
+        <div class="travel-kit-heading-action">
+          <button type="button" class="arrival-mode-toggle" id="arrivalModeToggle" aria-expanded="false" aria-controls="arrivalMode" disabled>
+            Open Arrival Mode
+          </button>
+          <span id="arrivalModeAvailability" role="status" aria-live="polite">
+            Save or select a trip to open Arrival Mode.
+          </span>
         </div>
       </div>
       <div class="travel-kit-panel">
@@ -252,12 +277,76 @@
             <button type="button" class="travel-kit-clear" id="duplicateTravelKit" disabled>Duplicate</button>
           </div>
         </div>
+        <section class="trip-readiness" id="tripReadiness" aria-labelledby="tripReadinessTitle" hidden>
+          <div class="trip-readiness-heading">
+            <div>
+              <p class="section-kicker">SMART TRIP BRIEF</p>
+              <h3 id="tripReadinessTitle">Trip readiness</h3>
+            </div>
+            <span>Updates on this device</span>
+          </div>
+          <div class="trip-readiness-grid">
+            <div class="trip-readiness-item">
+              <span>Countdown</span>
+              <strong id="tripReadinessCountdown">Add a departure date</strong>
+            </div>
+            <div class="trip-readiness-item">
+              <span>Packing progress</span>
+              <strong id="tripReadinessPacking">No packing list yet</strong>
+              <progress id="tripReadinessProgress" max="100" value="0" aria-label="Packing progress"></progress>
+            </div>
+            <div class="trip-readiness-item">
+              <span>Next event</span>
+              <strong id="tripReadinessNextEvent">No upcoming event</strong>
+            </div>
+            <div class="trip-readiness-item">
+              <span>Budget check</span>
+              <strong id="tripReadinessBudget">Set a budget to track spending</strong>
+            </div>
+          </div>
+        </section>
+        <section class="arrival-mode" id="arrivalMode" aria-labelledby="arrivalModeTitle" hidden>
+          <div class="arrival-mode-heading">
+            <div>
+              <p class="section-kicker">YOUR TRAVEL-DAY VIEW</p>
+              <h3 id="arrivalModeTitle">Arrival Mode</h3>
+            </div>
+            <span>Saved on this device · works offline</span>
+          </div>
+          <div class="arrival-mode-overview">
+            <article class="arrival-mode-card">
+              <span>DESTINATION TIME</span>
+              <strong id="arrivalModeClock"></strong>
+              <p id="arrivalModeDate"></p>
+              <small id="arrivalModeTimeZone"></small>
+            </article>
+            <article class="arrival-mode-card">
+              <span>UP NEXT</span>
+              <strong id="arrivalModeNextEvent"></strong>
+              <p id="arrivalModeEventDetails"></p>
+              <a id="arrivalModeDirections" class="arrival-mode-directions" target="_blank" rel="noopener noreferrer" hidden>
+                Get directions
+              </a>
+            </article>
+          </div>
+          <div class="arrival-mode-details">
+            <section class="arrival-mode-card">
+              <h4>Still to pack</h4>
+              <ul id="arrivalModeChecklist"></ul>
+              <button type="button" id="arrivalModeEditChecklist">Open full checklist</button>
+            </section>
+            <section class="arrival-mode-card">
+              <h4>Trip note</h4>
+              <p id="arrivalModeNote"></p>
+            </section>
+          </div>
+        </section>
         <aside class="travel-kit-empty" id="travelKitEmpty" hidden>
           <strong>Plan your first trip</strong>
           <ol>
-            <li>Enter the trip name and destination.</li>
-            <li>Add a checklist and timeline event.</li>
-            <li>Set a budget, then save the trip.</li>
+            <li>Enter the trip name and destination, then save it.</li>
+            <li>Add checklist items and timeline events to your saved trip.</li>
+            <li>Set a budget and update your trip details anytime.</li>
           </ol>
           <button type="button" id="startFirstTravelKit">Start a trip</button>
         </aside>
@@ -476,6 +565,9 @@
             <button type="button" id="mobileTravelSave">Save trip</button>
           </div>
           <p class="travel-kit-status" id="travelKitStatus" role="status" aria-live="polite"></p>
+          <p class="travel-kit-status" id="travelKitCloudStatus" role="status" aria-live="polite">
+            Save trips on this device, then open Account to enable automatic cloud backup.
+          </p>
         </form>
         <div class="travel-kit-open">
           <h3>Open with your trip details</h3>
@@ -489,8 +581,26 @@
             <button type="button" id="qrSharedTrip" disabled>Create share QR</button>
             <button type="button" id="printSharedTrip" disabled>Print / Save PDF</button>
           </div>
+          <div class="travel-secure-share">
+            <label for="secureTripExpiry">Revocable link expiry</label>
+            <select id="secureTripExpiry" disabled>
+              <option value="1">1 day</option>
+              <option value="7" selected>7 days</option>
+              <option value="30">30 days</option>
+              <option value="never">Never</option>
+            </select>
+            <button type="button" id="createSecureTripLink" disabled>Create revocable link</button>
+            <button type="button" id="revokeSecureTripLink" disabled>Revoke link</button>
+          </div>
+          <div class="travel-secure-link-row" id="secureTripLinkRow" hidden>
+            <label for="secureTripLinkUrl">Your revocable trip link</label>
+            <div>
+              <input id="secureTripLinkUrl" type="url" readonly>
+              <button type="button" id="copySecureTripLink">Copy link</button>
+            </div>
+          </div>
           <p class="travel-share-status" id="travelShareStatus" role="status" aria-live="polite">
-            Trip links share only the trip summary—not expense names or private tool preferences.
+            Revocable links need the trip owner to sign in; viewers do not. They share only the trip summary.
           </p>
         </div>
       </div>
@@ -513,7 +623,7 @@
       </div>
     </section>
 
-    <section class="saved-tools-section" id="savedTools">
+    <section class="saved-tools-section handy-page" id="savedTools" data-handy-page="savedTools">
       <div class="section-heading">
         <div>
           <p class="section-kicker">YOUR SHORTCUTS</p>
@@ -560,11 +670,25 @@
             <div><dt>World Clock</dt><dd id="backupPreviewWorldClock">None</dd></div>
             <div><dt>Personal mode</dt><dd id="backupPreviewPreset">Custom layout</dd></div>
           </dl>
+          <section class="backup-change-preview" aria-labelledby="backupChangeTitle">
+            <h4 id="backupChangeTitle">Changes to this device</h4>
+            <p id="backupChangeSummary"></p>
+            <label class="backup-change-select-all">
+              <input id="selectAllBackupChanges" type="checkbox" disabled>
+              <span>Select all changes</span>
+            </label>
+            <ul id="backupChangeList"></ul>
+          </section>
           <p>Calculator history and QR text are not included.</p>
           <div class="backup-preview-actions">
-            <button type="button" id="confirmBackupRestore" disabled>Restore backup</button>
+            <button type="button" id="confirmBackupRestore" disabled>Restore selected changes</button>
             <button type="button" id="cancelBackupRestore">Cancel</button>
           </div>
+        </section>
+        <section class="backup-undo-panel" id="backupUndoPanel" aria-labelledby="backupUndoTitle" hidden>
+          <h3 id="backupUndoTitle">Undo recent restore</h3>
+          <p id="backupUndoStatus" role="status" aria-live="polite"></p>
+          <button type="button" id="undoBackupRestore">Undo last restore</button>
         </section>
         <p class="backup-status" id="backupStatus" role="status" aria-live="polite"></p>
       </details>
@@ -582,7 +706,7 @@
       </details>
     </section>
 
-    <section class="learn-section" id="learn">
+    <section class="learn-section handy-page" id="learn" data-handy-page="learn">
       <div class="learn-card">
         <div class="learn-art" aria-hidden="true">
           <span class="shape shape-a"></span>
@@ -600,6 +724,45 @@
         </div>
       </div>
     </section>
+    <section class="feedback-page handy-page" id="feedback" data-handy-page="feedback" tabindex="-1">
+      <div class="feedback-page-shell">
+        <header class="feedback-page-header">
+          <div>
+            <p class="section-kicker">HELP US IMPROVE HANDY</p>
+            <h1>Share feedback</h1>
+            <p>Choose a rating and tell us what was helpful or what we should fix.</p>
+          </div>
+          <a class="feedback-back" href="#home">Back to Home</a>
+        </header>
+        <form id="handyCloudFeedbackForm" class="feedback-page-form" novalidate>
+          <fieldset class="feedback-rating">
+            <legend>How was your Handy experience?</legend>
+            <div class="feedback-rating-buttons" id="feedbackRatingButtons" role="radiogroup" aria-label="Rating out of 5">
+              <button type="button" role="radio" aria-checked="false" data-feedback-rating="1" aria-label="1 out of 5">1</button>
+              <button type="button" role="radio" aria-checked="false" data-feedback-rating="2" aria-label="2 out of 5">2</button>
+              <button type="button" role="radio" aria-checked="false" data-feedback-rating="3" aria-label="3 out of 5">3</button>
+              <button type="button" role="radio" aria-checked="false" data-feedback-rating="4" aria-label="4 out of 5">4</button>
+              <button type="button" role="radio" aria-checked="false" data-feedback-rating="5" aria-label="5 out of 5">5</button>
+            </div>
+          </fieldset>
+          <label for="handyFeedbackCategory">Category</label>
+          <select id="handyFeedbackCategory">
+            <option value="bug">Bug or problem</option>
+            <option value="feature">Feature idea</option>
+            <option value="accessibility">Accessibility</option>
+            <option value="praise">Something worked well</option>
+          </select>
+          <label for="handyFeedbackDetails">Details</label>
+          <textarea id="handyFeedbackDetails" maxlength="2000" rows="5" placeholder="Tell us what happened or what you want to see next"></textarea>
+          <p class="feedback-auth-status" id="handyFeedbackAuthStatus">Sign in to send feedback to your Handy account.</p>
+          <div class="feedback-page-actions">
+            <button type="button" id="handyFeedbackSignIn" class="feedback-secondary">Sign in</button>
+            <button type="submit" id="handyFeedbackSubmit" class="feedback-primary" disabled>Send feedback</button>
+          </div>
+          <p class="feedback-page-status" id="handyFeedbackStatus" role="status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
   </main>
 
   <footer>
@@ -611,6 +774,8 @@
       <summary>Privacy &amp; local data</summary>
       <div class="privacy-content">
         <p>Handy stores favorites, recent tools, theme, layout, timer, currency, world-clock, meeting-planner, unit preferences, Unit Converter favorites/recent conversions, Currency favorites/recent conversions, and saved QR templates on this device. Calculator history, QR text, and up to 10 recent QR scans may also remain in browser storage. QR templates and scan history are excluded from settings backups and can be cleared locally.</p>
+        <p>When you sign in and sync, Handy stores your saved trips and backed-up settings with your account, plus up to five previous cloud versions for recovery. Only your account can read those versions. Clearing local data does not delete cloud copies.</p>
+        <p>When you choose to send feedback, your rating, category, details, and app build are stored privately with your signed-in account.</p>
         <p>QR images and camera frames are processed on this device. Camera access starts only when you choose it and stops when the QR panel closes or the tab is hidden.</p>
         <p>Currency exchange requests the latest USD exchange rates from open.er-api.com. Handy caches app files and saved currency rates for offline use. QR and calculator work does not send its content to a server.</p>
         <button type="button" id="clearLocalData" class="privacy-clear-button">Clear Handy local data</button>
@@ -765,6 +930,328 @@
       </div>
     </section>
   </div>
+  <div class="account-modal modal" id="accountModal" role="dialog" aria-modal="true" aria-labelledby="accountTitle" hidden>
+    <div class="modal-backdrop" data-close-account></div>
+    <section class="account-panel">
+      <header class="account-header">
+        <div>
+          <p class="section-kicker">HANDY ACCOUNT</p>
+          <h2 id="accountTitle">Create your account</h2>
+        </div>
+        <div class="account-header-actions">
+          <button class="account-secondary" id="accountSyncSettings" type="button" hidden>Sync settings &amp; trips</button>
+          <button class="account-secondary" id="accountSignOut" type="button" hidden>Sign out</button>
+          <button class="modal-close" type="button" data-close-account aria-label="Close account">×</button>
+        </div>
+      </header>
+      <p class="account-intro" id="accountLoadingView" role="status" aria-live="polite" hidden>
+        Checking your Handy account…
+      </p>
+      <div id="accountMfaChallengeView" hidden>
+        <p class="account-intro">Enter a code from one of your authenticator apps to continue.</p>
+        <form id="accountMfaChallengeForm">
+          <label class="account-field" for="accountMfaChallengeFactor">
+            Authenticator
+            <select id="accountMfaChallengeFactor" required></select>
+          </label>
+          <label class="account-field" for="accountMfaChallengeCode">
+            Six-digit code
+            <input id="accountMfaChallengeCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+          </label>
+          <button class="account-primary" id="accountMfaChallengeSubmit" type="submit">Verify and continue</button>
+        </form>
+        <p class="account-status" id="accountMfaChallengeStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+        <button class="account-secondary" id="accountMfaCancelChallenge" type="button">Cancel and sign out</button>
+      </div>
+      <div id="accountAuthView">
+        <p class="account-intro" id="accountIntro">Create an account to sync settings and manage revocable trip links.</p>
+        <form id="accountAuthForm">
+          <label class="account-field" for="accountEmail">
+            Email
+            <input id="accountEmail" type="email" name="email" autocomplete="email" required maxlength="254">
+          </label>
+          <label class="account-field" id="accountPasswordField" for="accountPassword">
+            Password
+            <input id="accountPassword" type="password" name="password" autocomplete="new-password" minlength="8">
+          </label>
+          <label class="account-field" id="accountConfirmPasswordField" for="accountConfirmPassword">
+            Confirm password
+            <input id="accountConfirmPassword" type="password" name="confirmPassword" autocomplete="new-password" minlength="8">
+          </label>
+          <button class="account-primary" id="accountSubmit" type="submit">Create account</button>
+        </form>
+        <div class="account-secondary-actions">
+          <button type="button" id="accountModeSwitch">Already have an account? Sign in</button>
+          <button type="button" id="accountForgotPassword">Forgot password?</button>
+          <button type="button" id="accountMagicLink">Email me a sign-in link</button>
+          <button type="button" id="accountBackToSignIn" hidden>Back to sign in</button>
+        </div>
+        <p class="account-status" id="accountAuthStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+      </div>
+      <div id="accountRecoveryView" hidden>
+        <p class="account-intro">Choose a new password for your Handy account.</p>
+        <form id="accountRecoveryForm">
+          <label class="account-field" for="accountNewPassword">
+            New password
+            <input id="accountNewPassword" type="password" autocomplete="new-password" minlength="8" required>
+          </label>
+          <label class="account-field" for="accountNewPasswordConfirm">
+            Confirm new password
+            <input id="accountNewPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required>
+          </label>
+          <button class="account-primary" id="accountRecoverySubmit" type="submit">Save new password</button>
+        </form>
+        <p class="account-status" id="accountRecoveryStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+      </div>
+      <div id="accountSignedInView" hidden>
+        <p class="account-intro" id="accountSignedInEmail"></p>
+        <nav class="account-tabs" id="accountTabs" role="tablist" aria-label="Account sections">
+          <button class="account-tab" id="accountTabOverview" type="button" role="tab" aria-selected="true" aria-controls="accountPanelOverview" tabindex="0" data-account-tab="overview">Overview</button>
+          <button class="account-tab" id="accountTabSync" type="button" role="tab" aria-selected="false" aria-controls="accountPanelSync" tabindex="-1" data-account-tab="sync">Sync</button>
+          <button class="account-tab" id="accountTabSecurity" type="button" role="tab" aria-selected="false" aria-controls="accountPanelSecurity" tabindex="-1" data-account-tab="security">Security</button>
+          <button class="account-tab" id="accountTabHistory" type="button" role="tab" aria-selected="false" aria-controls="accountPanelHistory" tabindex="-1" data-account-tab="history">History</button>
+        </nav>
+        <p class="account-status account-sync-status" id="accountSignedInStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div class="account-tab-content">
+          <section class="account-tab-panel account-overview-panel" id="accountPanelOverview" role="tabpanel" aria-labelledby="accountTabOverview" tabindex="0">
+            <section class="account-plan-card" id="accountProBanner" aria-labelledby="accountProTitle">
+              <div class="account-plan-heading">
+                <div>
+                  <p class="account-plan-eyebrow">YOUR PLAN</p>
+                  <h3 id="accountProTitle">Handy Pro</h3>
+                </div>
+                <span class="account-plan-badge" id="accountPlanBadge">FREE</span>
+              </div>
+              <p class="account-plan-summary" id="accountProStatusText" role="status" aria-live="polite">
+                You’re using Handy for free. No subscription is active.
+              </p>
+              <p class="account-plan-last-verified" id="accountProLastVerified" role="status" aria-live="polite">
+                Premium status not verified yet.
+              </p>
+              <button type="button" class="account-secondary account-refresh-subscription" id="accountRefreshSubscription">
+                Refresh Premium status
+              </button>
+              <div id="accountProUpgradeSection">
+                <p class="account-plan-description">We’re exploring practical travel upgrades while keeping Handy’s everyday tools free.</p>
+                <p class="account-plan-feature-label">Possible Premium benefits</p>
+                <ul class="account-plan-benefits">
+                  <li>Automatic trip backups across devices</li>
+                  <li>More saved-trip capacity</li>
+                  <li>More flexible trip-sharing options</li>
+                </ul>
+                <p class="account-plan-note">Premium activates after Gumroad confirms an active membership for your verified Handy email.</p>
+                <p class="account-plan-note" id="accountProCheckoutStatus" role="status" aria-live="polite">
+                  Premium plans and secure checkout are not configured yet.
+                </p>
+                <button type="button" class="account-primary account-plan-coming-soon" id="accountProCheckout" disabled>
+                  Checking secure checkout…
+                </button>
+              </div>
+            </section>
+            <section class="account-overview-sync">
+              <p class="account-sync-help" id="accountSyncModeText">
+                Saved trip and checklist changes back up automatically after you sign in. Use Sync settings &amp; trips for other settings.
+              </p>
+              <p class="account-sync-last" id="accountLastSynced" role="status" aria-live="polite">
+                Last synced on this device: Not yet.
+              </p>
+              <p class="account-sync-last" id="accountDeviceIdentity" role="status" aria-live="polite">
+                Device identity: unavailable.
+              </p>
+            </section>
+          </section>
+          <section class="account-tab-panel account-sync-panel" id="accountPanelSync" role="tabpanel" aria-labelledby="accountTabSync" tabindex="0" hidden>
+            <p class="account-tab-hint">Sync receipts, remote changes, and copy conflicts will appear here.</p>
+            <section class="account-remote-change" id="accountRemoteChangeNotice" hidden>
+              <strong>Cloud copy changed on another device</strong>
+              <p>Handy detected a newer cloud version. Your local data has not been replaced.</p>
+              <button class="account-secondary" id="accountReviewRemoteChange" type="button">Review cloud change</button>
+            </section>
+            <section class="account-sync-receipt" id="accountSyncReceipt" aria-labelledby="accountSyncReceiptTitle" hidden>
+              <h3 id="accountSyncReceiptTitle">Sync receipt</h3>
+              <p id="accountSyncReceiptSummary"></p>
+              <div class="account-sync-receipt-copies">
+                <section>
+                  <h4>This device</h4>
+                  <ul id="accountSyncDeviceChanges"></ul>
+                </section>
+                <section>
+                  <h4>Cloud copy</h4>
+                  <ul id="accountSyncCloudChanges"></ul>
+                </section>
+              </div>
+              <p id="accountSyncUndoStatus" role="status" aria-live="polite"></p>
+              <button class="account-secondary" id="accountUndoLastSync" type="button">Undo this sync</button>
+              <section class="account-partial-undo" id="accountPartialUndoReview" aria-labelledby="accountPartialUndoTitle" hidden>
+                <h4 id="accountPartialUndoTitle">Review safe partial undo</h4>
+                <p id="accountPartialUndoSummary"></p>
+                <div class="account-sync-receipt-copies">
+                  <section>
+                    <h4>This device</h4>
+                    <ul id="accountPartialDeviceRestore"></ul>
+                    <ul id="accountPartialDeviceKeep"></ul>
+                  </section>
+                  <section>
+                    <h4>Cloud copy</h4>
+                    <ul id="accountPartialCloudRestore"></ul>
+                    <ul id="accountPartialCloudKeep"></ul>
+                  </section>
+                </div>
+                <p>Safety backups of both current copies download before changes are applied. Newer changes listed above will be kept.</p>
+                <div class="account-sync-conflict-actions">
+                  <button class="account-primary" id="accountConfirmPartialUndo" type="button" disabled>Apply safe partial undo</button>
+                  <button class="account-secondary" id="accountCancelPartialUndo" type="button">Cancel</button>
+                </div>
+              </section>
+            </section>
+            <section class="account-sync-conflict" id="accountSyncConflict" aria-labelledby="accountSyncConflictTitle" hidden>
+              <h3 id="accountSyncConflictTitle">Choose which copy to keep</h3>
+              <p>
+                The cloud and this device have different trips or settings. You can keep one copy,
+                merge trips, or resolve setting groups individually. Settings found on only one copy
+                are kept automatically during a settings merge. A backup downloads before a replacement
+                or merge. Cancel leaves both unchanged.
+              </p>
+              <div class="account-sync-copy-comparison" aria-label="Copy comparison">
+                <section class="account-sync-copy-summary" aria-labelledby="accountDeviceCopyTitle">
+                  <h4 id="accountDeviceCopyTitle">This device</h4>
+                  <p id="accountDeviceCopyCounts"></p>
+                  <p id="accountDeviceCopySynced"></p>
+                  <h5>Saved trips</h5>
+                  <ul class="account-sync-detail-list" id="accountDeviceCopyTrips" aria-label="Trips on this device"></ul>
+                  <h5>Settings that differ</h5>
+                  <ul class="account-sync-detail-list" id="accountDeviceCopySettings" aria-label="Settings that differ on this device"></ul>
+                </section>
+                <section class="account-sync-copy-summary" aria-labelledby="accountCloudCopyTitle">
+                  <h4 id="accountCloudCopyTitle">Cloud copy</h4>
+                  <p id="accountCloudCopyCounts"></p>
+                  <p id="accountCloudCopyUpdated"></p>
+                  <h5>Saved trips</h5>
+                  <ul class="account-sync-detail-list" id="accountCloudCopyTrips" aria-label="Trips in the cloud copy"></ul>
+                  <h5>Settings that differ</h5>
+                  <ul class="account-sync-detail-list" id="accountCloudCopySettings" aria-label="Settings that differ in the cloud copy"></ul>
+                </section>
+              </div>
+              <div class="account-sync-conflict-actions" id="accountSyncConflictActions">
+                <button type="button" class="account-secondary" id="accountMergeTrips">Merge trips</button>
+                <button type="button" class="account-secondary" id="accountMergeSettings">Merge settings</button>
+                <button type="button" class="account-secondary" id="accountRestoreCloud">Use cloud copy</button>
+                <button type="button" class="account-primary" id="accountUploadLocal">Use this device</button>
+                <button type="button" class="account-secondary" id="accountCancelSync">Cancel</button>
+              </div>
+              <section class="account-trip-merge-review" id="accountTripMergeReview" aria-labelledby="accountTripMergeTitle" hidden>
+                <h4 id="accountTripMergeTitle">Merge saved trips</h4>
+                <p id="accountTripMergeSummary"></p>
+                <div id="accountTripMergeConflicts"></div>
+                <p>A backup of this device downloads first. The previous cloud version remains in cloud restore history.</p>
+                <div class="account-sync-conflict-actions">
+                  <button type="button" class="account-primary" id="accountConfirmTripMerge" disabled>Confirm merge</button>
+                  <button type="button" class="account-secondary" id="accountCancelTripMerge">Back to copy choices</button>
+                </div>
+              </section>
+              <section class="account-trip-merge-review" id="accountSettingsMergeReview" aria-labelledby="accountSettingsMergeTitle" hidden>
+                <h4 id="accountSettingsMergeTitle">Merge setting groups</h4>
+                <p id="accountSettingsMergeSummary"></p>
+                <div id="accountSettingsMergeGroups"></div>
+                <p>A backup of this device downloads first. The previous cloud version remains in cloud restore history.</p>
+                <div class="account-sync-conflict-actions">
+                  <button type="button" class="account-primary" id="accountConfirmSettingsMerge" disabled>Confirm settings merge</button>
+                  <button type="button" class="account-secondary" id="accountCancelSettingsMerge">Back to copy choices</button>
+                </div>
+              </section>
+            </section>
+          </section>
+          <section class="account-tab-panel account-security-panel" id="accountPanelSecurity" role="tabpanel" aria-labelledby="accountTabSecurity" tabindex="0" hidden>
+            <section class="account-mfa" aria-labelledby="accountMfaTitle">
+              <h3 id="accountMfaTitle">Authenticator app sign-in</h3>
+              <p>Optionally add a time-based one-time password (TOTP) authenticator. Handy will ask for its code when you sign in. Consider adding a second authenticator on another device; Handy cannot recover a lost authenticator.</p>
+              <p id="accountMfaStatus" class="account-status" role="status" aria-live="polite" aria-atomic="true">Checking authenticator status…</p>
+              <ul id="accountMfaFactors" class="account-mfa-factors"></ul>
+              <button class="account-primary" id="accountMfaEnroll" type="button">Set up authenticator app</button>
+              <section id="accountMfaEnrollment" class="account-mfa-enrollment" hidden>
+                <p>Scan this QR code with your authenticator app. Keep the setup key private.</p>
+                <img id="accountMfaQrCode" alt="Authenticator setup QR code" width="220" height="220">
+                <p class="account-mfa-secret-label">Manual setup key</p>
+                <code id="accountMfaSecret"></code>
+                <form id="accountMfaEnrollmentForm">
+                  <label class="account-field" for="accountMfaEnrollmentCode">
+                    Enter the six-digit code from your authenticator
+                    <input id="accountMfaEnrollmentCode" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+                  </label>
+                  <button class="account-primary" id="accountMfaVerifyEnrollment" type="submit">Verify and enable</button>
+                  <button class="account-secondary" id="accountMfaCancelEnrollment" type="button">Cancel setup</button>
+                </form>
+              </section>
+            </section>
+            <section class="account-sync-encryption" aria-labelledby="accountSyncEncryptionTitle">
+              <h3 id="accountSyncEncryptionTitle">Encrypted cloud sync</h3>
+              <p id="accountSyncEncryptionStatus" role="status" aria-live="polite">Checking encryption status…</p>
+              <label class="account-field" for="accountEncryptionPassword">
+                <span>Account password</span>
+                <input id="accountEncryptionPassword" type="password" autocomplete="current-password" minlength="8">
+              </label>
+              <div class="account-encryption-actions">
+                <button class="account-primary" id="accountEnableEncryption" type="button">Enable encryption</button>
+                <button class="account-secondary" id="accountUnlockEncryption" type="button">Unlock with password</button>
+              </div>
+              <label class="account-field" for="accountEncryptionRecovery">
+                <span>Recovery phrase</span>
+                <input id="accountEncryptionRecovery" type="text" autocomplete="off" spellcheck="false">
+              </label>
+              <div class="account-encryption-actions">
+                <button class="account-secondary" id="accountUnlockRecovery" type="button">Unlock with recovery phrase</button>
+                <button class="account-secondary" id="accountShowRecovery" type="button">Generate recovery phrase</button>
+              </div>
+              <p class="account-encryption-recovery" id="accountEncryptionRecoveryOutput" hidden></p>
+              <label class="account-field" for="accountEncryptionRecoveryConfirm" id="accountEncryptionRecoveryConfirmField" hidden>
+                <span>Confirm recovery phrase</span>
+                <input id="accountEncryptionRecoveryConfirm" type="text" autocomplete="off" spellcheck="false">
+              </label>
+            </section>
+            <div class="account-security-secondary">
+              <section class="account-device-sessions" aria-labelledby="accountDeviceSessionsTitle">
+                <h3 id="accountDeviceSessionsTitle">Signed-in devices</h3>
+                <p>Only device names and activity timestamps are stored; credentials stay with Supabase.</p>
+                <ul class="account-device-session-list" id="accountDeviceSessionList"></ul>
+                <button class="account-secondary" id="accountSignOutAll" type="button">Sign out all other devices</button>
+                <p class="account-status" id="accountDeviceSessionStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+              </section>
+              <section class="account-sync-audit" aria-labelledby="accountSyncAuditTitle">
+                <h3 id="accountSyncAuditTitle">Sync activity</h3>
+                <p>Recent on-device sync events. Cloud data is never stored in this audit list.</p>
+                <ul class="account-sync-audit-list" id="accountSyncAuditList"></ul>
+                <button class="account-secondary" id="accountClearSyncAudit" type="button">Clear sync activity</button>
+              </section>
+            </div>
+          </section>
+          <section class="account-tab-panel account-history-panel" id="accountPanelHistory" role="tabpanel" aria-labelledby="accountTabHistory" tabindex="0" hidden>
+            <section class="account-history" aria-labelledby="accountHistoryTitle">
+              <h3 id="accountHistoryTitle">Cloud restore history</h3>
+              <p>Handy keeps up to five previous cloud versions when your synced data changes. Restoring replaces this device and your cloud copy; the current cloud copy is saved first.</p>
+              <button class="account-secondary" id="accountLoadHistory" type="button">Load previous versions</button>
+              <p>Unlock encrypted sync to encrypt older plaintext versions. Each version is checked before it replaces the stored copy.</p>
+              <button class="account-secondary" id="accountEncryptHistory" type="button" disabled>Encrypt previous versions</button>
+              <ul class="account-history-list" id="accountHistoryList"></ul>
+              <p class="account-status" id="accountHistoryStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+              <section class="account-sync-conflict account-history-preview" id="accountHistoryPreview" aria-labelledby="accountHistoryPreviewTitle" hidden>
+                <h3 id="accountHistoryPreviewTitle" tabindex="-1">Preview this backup</h3>
+                <p id="accountHistoryPreviewDate"></p>
+                <h4>Trips in this version</h4>
+                <ul class="account-history-preview-trips" id="accountHistoryPreviewTrips"></ul>
+                <h4>Other backed-up settings</h4>
+                <p id="accountHistoryPreviewSettings"></p>
+                <p>Restoring replaces this device and your cloud copy. The current cloud copy is saved first.</p>
+                <div class="account-sync-conflict-actions">
+                  <button class="account-primary" id="accountConfirmHistoryRestore" type="button">Restore this version</button>
+                  <button class="account-secondary" id="accountCancelHistoryRestore" type="button">Cancel</button>
+                </div>
+              </section>
+            </section>
+          </section>
+        </div>
+      </div>
+    </section>
+  </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div id="calculatorMount"></div>
   <div id="unitConverterMount"></div>
@@ -773,6 +1260,8 @@
   <div id="worldClockMount"></div>
   <div id="currencyMount"></div>
   <div id="qrCodeMount"></div>
+  <div id="billSplitterMount"></div>
+  <div id="recipeScalerMount"></div>
   <aside class="update-notice" id="updateNotice" role="status" aria-live="polite" aria-atomic="true" hidden>
     <span>A Handy update is ready.</span>
     <div class="update-notice-actions">

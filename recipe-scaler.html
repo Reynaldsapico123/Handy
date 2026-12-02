@@ -1,0 +1,35 @@
+<div class="tool-modal recipe-scaler-modal" id="recipeScalerModal" role="dialog" aria-modal="true" aria-labelledby="recipeScalerTitle" hidden>
+  <div class="modal-backdrop" data-close-recipe-scaler></div>
+  <section class="recipe-scaler-panel">
+    <header class="recipe-scaler-header">
+      <div>
+        <p class="section-kicker">EVERYDAY TOOL</p>
+        <h2 id="recipeScalerTitle">Recipe Scaler</h2>
+      </div>
+      <button class="modal-close" type="button" data-close-recipe-scaler aria-label="Close recipe scaler">×</button>
+    </header>
+
+    <p class="recipe-scaler-intro">Change the serving size and Handy will scale every ingredient. Amounts use friendly fractions where possible.</p>
+    <div class="recipe-scaler-servings">
+      <label for="recipeOriginalServings">Original servings
+        <input id="recipeOriginalServings" type="number" min="1" max="100" step="1" value="4" inputmode="numeric">
+      </label>
+      <label for="recipeTargetServings">New servings
+        <input id="recipeTargetServings" type="number" min="1" max="100" step="1" value="4" inputmode="numeric">
+      </label>
+    </div>
+
+    <fieldset class="recipe-scaler-ingredients">
+      <legend>Ingredients</legend>
+      <div class="recipe-ingredient-rows" id="recipeIngredientRows"></div>
+      <button class="recipe-add-ingredient" id="recipeAddIngredient" type="button">Add ingredient</button>
+    </fieldset>
+
+    <section class="recipe-scaler-results" id="recipeResults" aria-labelledby="recipeResultsTitle" hidden>
+      <h3 id="recipeResultsTitle">Scaled ingredients</h3>
+      <ul id="recipeScaledIngredients" aria-live="polite"></ul>
+    </section>
+    <p class="recipe-scaler-status" id="recipeScaleStatus" role="status" aria-live="polite" aria-atomic="true"></p>
+    <button class="recipe-copy" id="recipeCopy" type="button" disabled>Copy scaled recipe</button>
+  </section>
+</div>

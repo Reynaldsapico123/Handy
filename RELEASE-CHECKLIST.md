@@ -11,7 +11,7 @@ Pushes to `main` automatically test, build, deploy to Cloudflare Pages, verify t
 
 Each deployment first creates a named preview branch and passes preview smoke, Lighthouse, interaction, visual, accessibility, and cross-browser checks. Only then is the verified bundle promoted to the production branch. If primary monitoring fails after promotion, the workflow redeploys the parent Git commit and records rollback evidence.
 
-The quality gate runs axe-core on the homepage and all seven tool dialogs in desktop/mobile and light/dark themes, including both QR creation and scanner modes. It also checks calculator history, currency offline/refresh-error states, QR camera-permission denial, and a decoded scan result. Serious or critical findings fail the gate.
+The quality gate runs axe-core on the homepage and all eight tool dialogs in desktop/mobile and light/dark themes, including both QR creation and scanner modes. It also checks calculator history, currency offline/refresh-error states, QR camera-permission denial, and a decoded scan result. Serious or critical findings fail the gate.
 
 The visual regression gate captures the homepage and every tool dialog at desktop and mobile sizes in light and dark themes. Baseline images are committed under `tests/visual-baselines/`. Run `npm run audit:visual:update` after intentional UI changes, review every updated PNG, and commit the approved baselines. Visual mismatches upload actual and diff images as deployment evidence.
 
@@ -29,7 +29,7 @@ Deployment and monitoring workflows write privacy-friendly GitHub Actions summar
 
 The deployment workflow runs a simulated mobile Lighthouse audit against the Cloudflare preview for the homepage, Calculator, Currency, and QR scanner. The release budget follows the Core Web Vitals "good" thresholds: LCP at or below 2.5 seconds and CLS at or below 0.10. Lighthouse's overall performance score is reported for context.
 
-It also measures mobile tap-to-ready time for all seven lazy-loaded tools with a throttled 3G connection and 4× CPU slowdown. Each tool must become usable within 2 seconds; live currency rates are mocked so the budget measures local tool readiness rather than an external API.
+It also measures mobile tap-to-ready time for all eight lazy-loaded tools with a throttled 3G connection and 4× CPU slowdown. Each tool must become usable within 2 seconds; live currency rates are mocked so the budget measures local tool readiness rather than an external API.
 
 Versioned JavaScript and CSS assets are cached for one year; HTML and `/sw.js` remain revalidated. The production health check verifies both policies.
 
@@ -41,12 +41,19 @@ Confirm the deployed smoke test reports no Content Security Policy violations.
 
 Before deploying:
 
+- Run the encrypted recovery drill as a browser test: enable encryption, confirm the phrase, sign out and back in, unlock with the account password, unlock with recovery, and verify ciphertext remains in the mock cloud row.
+- The encrypted recovery drill also previews/restores an encrypted cloud-history snapshot and previews a legacy plaintext snapshot; encrypted history stays unavailable until sync is unlocked.
+- Apply `migrations/011_encrypt_handy_state_history.sql` in Supabase to allow authenticated users to replace only their own history rows with version-1 encrypted envelopes. After deployment, unlock encrypted sync and use **Encrypt previous versions**; the browser drill verifies converted rows decrypt to the exact original backup data.
+- Apply `migrations/010_handy_sync_encryption.sql` to add private password/recovery wraps for encrypted cloud sync. Existing plaintext cloud state remains readable after deployment until the account owner enables encryption and a successful sync migrates it.
+- Apply `migrations/009_handy_device_sessions.sql` in Supabase to enable signed-in device activity. The table is account-private through RLS and stores only a device ID, browser label, and timestamps.
+- Apply `migrations/008_enable_handy_state_realtime.sql` in Supabase when remote-change alerts are enabled. Realtime is an enhancement: if unavailable, the client polls every 30 seconds and still detects newer cloud versions.
+- For the server-managed sync revision rollout, deploy the client first; it keeps the timestamp compare-and-swap fallback until the schema is ready. Then apply `migrations/007_handy_state_revision.sql` in Supabase. Afterward, reload the app to use database-generated revisions; older clients' writes will be rejected rather than overwrite newer cloud data.
 - Run `npm run smoke`.
 - Confirm the production build exists in `dist/`.
 - Check desktop and mobile layouts at 1280px and 390px widths.
 - Open, close, and trap keyboard focus in every tool modal.
 - Test `/` and `Ctrl/Cmd+K`; confirm Enter opens the selected action.
-- Test Calculator, Unit Converter, Timer, World Clock, Currency, and QR tools.
+- Test Calculator, Unit Converter, Bill Splitter (including tax/tip and leftover-cent rounding), Recipe Scaler, Timer, World Clock, Currency, and QR tools.
 - Test QR image scanning and camera permission success/error states; confirm the deployed smoke check allows same-origin camera access.
 - Run the Firefox/WebKit smoke check for core tools, QR decoding, scanner startup/fallback, and service-worker update/offline recovery; Chromium covers camera permission and offline behavior.
 - Run the Chromium Pixel 7 and WebKit iPhone 13 emulated profiles in `npm run smoke:browsers`, then complete the [real-device checklist](./REAL-DEVICE-CHECKLIST.md) on available iOS and Android phones.

@@ -18,6 +18,14 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
   const server = http.createServer((request, response) => {
     const requestUrl = new URL(request.url, "http://127.0.0.1");
     const requestPath = requestUrl.pathname;
+    if (requestPath === "/api/billing/gumroad-status") {
+      response.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store"
+      });
+      response.end(JSON.stringify({ available: true }));
+      return;
+    }
     const pagePath = requestPath === "/" ? "/index.html" : requestPath;
     const requestedPath = path.extname(pagePath) ? pagePath : `${pagePath}.html`;
     const filePath = path.resolve(root, `.${requestedPath}`);
@@ -121,6 +129,19 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
         updatedCacheAssets.includes("/calculator.js?v=release-v2"),
         "The new release should cache its versioned tool script."
       );
+      const billingStatus = await page.evaluate(async () => {
+        const response = await fetch("/api/billing/gumroad-status");
+        return { status: response.status, body: await response.json() };
+      });
+      assert.deepStrictEqual(billingStatus, {
+        status: 200,
+        body: { available: true }
+      });
+      const cachedBillingStatus = await page.evaluate(async (cacheName) => {
+        const cache = await caches.open(cacheName);
+        return Boolean(await cache.match("/api/billing/gumroad-status"));
+      }, nextCacheName);
+      assert.strictEqual(cachedBillingStatus, false, "No-store API responses must not enter the offline cache.");
 
       await context.setOffline(true);
       await page.reload({ waitUntil: "domcontentloaded" });
@@ -136,6 +157,24 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
       }, nextCacheName);
       assert.strictEqual(offlineState.buildId, "release-v2", JSON.stringify(offlineState));
       assert.strictEqual(offlineState.shellBuildId, "release-v2");
+      const billingStatusCacheEntries = await page.evaluate(async () => {
+        const entries = [];
+        for (const cacheName of await caches.keys()) {
+          const cache = await caches.open(cacheName);
+          for (const key of await cache.keys()) {
+            if (new URL(key.url).pathname === "/api/billing/gumroad-status") {
+              entries.push(`${cacheName}:${new URL(key.url).pathname}`);
+            }
+          }
+        }
+        return entries;
+      });
+      assert.deepStrictEqual(
+        billingStatusCacheEntries,
+        [],
+        "No-store billing status must not exist in any offline cache."
+      );
+      await page.evaluate(() => window.navigateHandyPage("tools"));
       await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
       await page.waitForSelector("#calculatorModal:not([hidden])");
       await page.keyboard.press("Escape");
@@ -194,6 +233,7 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
       }, nextCacheName);
       assert.strictEqual(failedOfflineState.buildId, "release-v2", JSON.stringify(failedOfflineState));
       assert.strictEqual(failedOfflineState.shellBuildId, "release-v2");
+      await page.evaluate(() => window.navigateHandyPage("tools"));
       await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
       await page.waitForSelector("#calculatorModal:not([hidden])");
       await page.keyboard.press("Escape");
@@ -228,6 +268,7 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
       }, failedCacheName);
       assert.strictEqual(recoveredOfflineState.buildId, "release-v3");
       assert.strictEqual(recoveredOfflineState.shellBuildId, "release-v3");
+      await page.evaluate(() => window.navigateHandyPage("tools"));
       await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
       await page.waitForSelector("#calculatorModal:not([hidden])");
     } finally {

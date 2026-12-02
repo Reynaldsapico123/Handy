@@ -37,7 +37,10 @@ async function main() {
 
   const csp = homeResponse.headers.get("content-security-policy") || "";
   assert.match(csp, /default-src 'self'/);
-  assert.match(csp, /connect-src 'self' https:\/\/open\.er-api\.com/);
+  assert.match(
+    csp,
+    /connect-src 'self' https:\/\/open\.er-api\.com https:\/\/llpdsgvnhggzydbhvjjm\.supabase\.co/
+  );
   assert(
     !homeResponse.headers.get("content-security-policy-report-only"),
     "Production is serving only a report-only Content Security Policy."
@@ -114,6 +117,37 @@ async function main() {
   const serviceWorker = await serviceWorkerResponse.text();
   assert.match(serviceWorker, /addEventListener\(["']install["']/);
   assert.match(serviceWorker, /addEventListener\(["']fetch["']/);
+
+  const billingResponse = await fetchOk(
+    new URL("/api/billing/gumroad-status", targetUrl),
+    "Gumroad billing status"
+  );
+  const billingStatus = await billingResponse.json();
+  assert.strictEqual(
+    typeof billingStatus?.available,
+    "boolean",
+    "Gumroad billing status returned an invalid available field."
+  );
+  assert.strictEqual(
+    billingStatus.available,
+    true,
+    "Gumroad billing is not fully configured in production."
+  );
+  const expectedChecks = [
+    "supabaseUrl",
+    "supabaseAnonKey",
+    "supabaseServiceRoleKey",
+    "gumroadAccessToken",
+    "gumroadProductId",
+    "gumroadProductUrl"
+  ];
+  for (const checkName of expectedChecks) {
+    assert.strictEqual(
+      billingStatus.checks?.[checkName],
+      true,
+      `Gumroad production check failed: ${checkName}.`
+    );
+  }
 
   console.log(
     `Production health check passed: ${targetUrl.origin} (build ${buildId})`

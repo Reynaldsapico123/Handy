@@ -168,10 +168,11 @@ async function initializeQrCode() {
       qr.make();
 
       const context = canvas.getContext("2d");
-      const size = 220;
-      const margin = 8;
       const moduleCount = qr.getModuleCount();
-      const moduleSize = (size - margin * 2) / moduleCount;
+      const quietZoneModules = 4;
+      const pixelsPerModule = 8;
+      const margin = quietZoneModules * pixelsPerModule;
+      const size = (moduleCount + quietZoneModules * 2) * pixelsPerModule;
       canvas.width = size;
       canvas.height = size;
       context.fillStyle = background.value;
@@ -182,10 +183,10 @@ async function initializeQrCode() {
         for (let column = 0; column < moduleCount; column += 1) {
           if (qr.isDark(row, column)) {
             context.fillRect(
-              margin + column * moduleSize,
-              margin + row * moduleSize,
-              moduleSize,
-              moduleSize
+              margin + column * pixelsPerModule,
+              margin + row * pixelsPerModule,
+              pixelsPerModule,
+              pixelsPerModule
             );
           }
         }

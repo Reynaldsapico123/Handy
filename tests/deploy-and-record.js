@@ -54,7 +54,8 @@ async function main() {
     "pages",
     "deploy",
     "dist",
-    "--project-name=handy"
+    "--project-name=handy",
+    "--branch=main"
   ]);
 
   const urlMatch = output.match(/https:\/\/[a-z0-9-]+\.handy-6on\.pages\.dev/i);

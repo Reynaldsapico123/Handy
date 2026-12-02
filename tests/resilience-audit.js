@@ -67,9 +67,10 @@ async function run() {
 
     const localOrigin = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${localOrigin}/`, { waitUntil: "networkidle" });
-    assert.strictEqual(await page.locator(".tool-card").count(), 6);
+    assert.strictEqual(await page.locator(".tool-card").count(), 8);
     assert.deepStrictEqual(pageErrors, [], "Malformed preferences caused uncaught page errors.");
 
+    await page.evaluate(() => window.navigateHandyPage("tools"));
     await page.getByRole("button", { name: "Open Currency Exchange" }).click();
     await page.waitForSelector("#currencyModal:not([hidden])");
     await page.waitForFunction(() =>
@@ -79,6 +80,7 @@ async function run() {
     assert.strictEqual(await page.locator("#currencyTo").inputValue(), "EUR");
     await page.keyboard.press("Escape");
 
+    await page.evaluate(() => window.navigateHandyPage("savedTools"));
     await page.evaluate(() => {
       document.querySelector("#privacyPanel").open = true;
     });

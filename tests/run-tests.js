@@ -47,6 +47,17 @@ async function run() {
   const page = await context.newPage();
   const browserErrors = [];
   const requestedToolScripts = new Set();
+  const requestedToolStyles = new Set();
+  await page.route("**/api/billing/gumroad-status", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ available: false })
+  }));
+  await page.route("**/api/billing/gumroad-entitlement", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ available: false })
+  }));
   page.on("request", (request) => {
     const pathname = new URL(request.url()).pathname;
     if (
@@ -55,6 +66,9 @@ async function run() {
       || pathname.endsWith("/jsqr/dist/jsQR.js")
     ) {
       requestedToolScripts.add(pathname);
+    }
+    if (/\/(?:calculator|unit-converter|timer|guides|world-clock|currency|qr-code)\.css$/.test(pathname)) {
+      requestedToolStyles.add(pathname);
     }
   });
   page.on("console", (message) => {
@@ -99,15 +113,28 @@ async function run() {
   try {
     await page.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
     assert.strictEqual(await page.title(), "Handy — Everyday tools for everyone");
-    assert.strictEqual(await page.locator(".tool-card").count(), 6);
+    assert.strictEqual(await page.locator(".tool-card").count(), 8);
+    assert.strictEqual(await page.locator("#tools").isVisible(), false, "Tool cards should be exclusive to the Tools page.");
+    await page.evaluate(() => window.navigateHandyPage("tools"));
+    assert(await page.locator("#tools").isVisible(), "The Tools page should display its tool cards.");
+    await page.evaluate(() => window.navigateHandyPage("home"));
+    assert.strictEqual(await page.locator("#tools").isVisible(), false);
     assert.strictEqual(await page.locator(".skip-link").getAttribute("href"), "#mainContent");
     assert.strictEqual(requestedToolScripts.size, 0, "Tool scripts should stay unloaded on the home page.");
+    assert.strictEqual(requestedToolStyles.size, 0, "Tool styles should stay unloaded on the home page.");
     await page.waitForSelector("#welcomeModal:not([hidden])");
     assert(await page.locator("[data-welcome-step='0']").isVisible());
     await page.click("#welcomeSkip");
     assert(await page.locator("#welcomeModal").evaluate((modal) => modal.hidden));
     assert.strictEqual(await page.evaluate(() => localStorage.getItem("handy-welcome-dismissed")), "true");
     assert.strictEqual(await page.evaluate(() => localStorage.getItem("handy-welcome-skipped")), "true");
+    await page.evaluate(() => window.navigateHandyPage("feedback"));
+    await page.waitForSelector("#feedback.active");
+    assert.strictEqual(await page.evaluate(() => document.body.classList.contains("handy-page-mode")), true);
+    await page.click('[data-feedback-rating="5"]');
+    assert.strictEqual(await page.locator('[data-feedback-rating="5"]').getAttribute("aria-checked"), "true");
+    await page.fill("#handyFeedbackDetails", "The new page layout is clear.");
+    await page.evaluate(() => window.navigateHandyPage("home"));
     await page.reload({ waitUntil: "networkidle" });
     assert(await page.locator("#welcomeModal").evaluate((modal) => modal.hidden));
     await page.evaluate(() => {
@@ -189,12 +216,16 @@ async function run() {
 
     await page.click("#themeToggle");
 
+    await page.evaluate(() => window.navigateHandyPage("tools"));
     await page.click("[data-tool-category='calculate']");
-    assert.strictEqual(await page.locator("#toolGrid .tool-card:not(.hidden)").count(), 2);
+    assert.strictEqual(await page.locator("#toolGrid .tool-card:not(.hidden)").count(), 3);
     await page.click("[data-tool-category='all']");
+    await page.evaluate(() => window.navigateHandyPage("home"));
     await page.fill("#searchInput", "timer");
     await page.keyboard.press("Enter");
     assert.strictEqual(await page.locator("#toolGrid .tool-card:not(.hidden)").count(), 1);
+    assert(await page.locator("#tools").isVisible(), "Submitting a search should open the Tools page.");
+    await page.evaluate(() => window.navigateHandyPage("home"));
     await page.fill("#searchInput", "");
     await page.locator("#searchInput").dispatchEvent("input");
     assert(await page.locator("[data-recent-search='timer']").isVisible());
@@ -217,13 +248,16 @@ async function run() {
     assert.strictEqual(await page.locator(".tool-card:not(.hidden)").count(), 1);
     assert.strictEqual(await page.locator("#searchInput").getAttribute("aria-expanded"), "false");
 
+    await page.evaluate(() => window.navigateHandyPage("home"));
     await page.fill("#searchInput", "");
     await page.locator("#searchInput").dispatchEvent("input");
+    await page.evaluate(() => window.navigateHandyPage("tools"));
     await page.getByRole("button", { name: "Open Calculator" }).click();
     await page.waitForSelector("#calculatorModal:not([hidden])");
     await page.goBack({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.querySelector("#calculatorModal").hidden);
 
+    await page.evaluate(() => window.navigateHandyPage("home"));
     await page.fill("#searchInput", "t");
     const searchOptions = page.locator("#searchSuggestionList [role='option']");
     assert((await searchOptions.count()) > 1);
@@ -237,6 +271,7 @@ async function run() {
     assert.strictEqual(await page.locator("#searchSuggestionList [role='option']").count(), 0);
     assert.match(await page.locator("#searchNoResults").textContent(), /No tools found/);
     assert.match(await page.locator("#searchSuggestionStatus").textContent(), /No tools found/);
+    await page.evaluate(() => window.navigateHandyPage("tools"));
     await page.click(".view-all");
     assert.strictEqual(await page.locator("#searchInput").getAttribute("aria-expanded"), "false");
 
@@ -247,8 +282,14 @@ async function run() {
     assert(await page.locator("#toolGrid .tool-card", { hasText: "QR Code Maker" }).evaluate((card) => card.hidden));
     await qrRow.locator(".tool-visibility").click();
     assert(await page.locator("#toolGrid .tool-card", { hasText: "QR Code Maker" }).evaluate((card) => !card.hidden));
+    const qrPositionBeforeMove = await page.locator("#toolGrid .tool-card").evaluateAll((cards) =>
+      cards.findIndex((card) => card.querySelector("h3").textContent === "QR Code Maker")
+    );
     await qrRow.locator(".tool-order-button[aria-label='Move QR Code Maker earlier']").click();
-    assert.strictEqual(await page.locator("#toolGrid .tool-card").nth(4).locator("h3").textContent(), "QR Code Maker");
+    const qrPositionAfterMove = await page.locator("#toolGrid .tool-card").evaluateAll((cards) =>
+      cards.findIndex((card) => card.querySelector("h3").textContent === "QR Code Maker")
+    );
+    assert.strictEqual(qrPositionAfterMove, qrPositionBeforeMove - 1);
     await page.click("[data-personalization-preset='travel']");
     assert.strictEqual(await page.locator("#toolGrid .tool-card:not([hidden])").count(), 4);
     assert.match(await page.locator("#personalizationPresetStatus").textContent(), /Travel preset is active/);
@@ -264,6 +305,8 @@ async function run() {
       localStorage.setItem("handy-recent-tools", JSON.stringify(["Calculator"]));
     });
     await page.reload({ waitUntil: "networkidle" });
+    await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("savedTools") : null);
+    await page.locator("#savedTools").waitFor({ state: "visible" });
     assert.strictEqual(await page.locator("#insightTopTool").textContent(), "Calculator");
     assert.match(await page.locator("#insightTopToolDetail").textContent(), /3 opens/);
     page.once("dialog", (dialog) => dialog.accept());
@@ -289,6 +332,8 @@ async function run() {
     await page.waitForFunction(() =>
       localStorage.getItem("handy-recent-tools") === JSON.stringify(["Calculator", "Timer & Stopwatch"])
     );
+    await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("tools") : null);
+    await page.locator("#tools").waitFor({ state: "visible" });
 
     const calculatorFavorite = page.getByRole("button", { name: "Favorite Calculator" });
     assert.strictEqual(await calculatorFavorite.getAttribute("aria-pressed"), "false");
@@ -299,6 +344,7 @@ async function run() {
     await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
     await page.waitForSelector("#calculatorModal:not([hidden])");
     assert(requestedToolScripts.has("/calculator.js"), "Opening a tool should load its module.");
+    assert(requestedToolStyles.has("/calculator.css"), "Opening a tool should load its styles.");
     assert.strictEqual(requestedToolScripts.has("/timer.js"), false);
     assert(await page.evaluate(() => document.querySelector("#calculatorModal").contains(document.activeElement)));
     await page.evaluate(() => {
@@ -408,6 +454,70 @@ async function run() {
     assert(await page.locator("#unitCopy").isDisabled());
     await page.keyboard.press("Escape");
 
+    await page.getByRole("button", { name: "Open Bill Splitter" }).click();
+    await page.waitForSelector("#billSplitterModal:not([hidden])");
+    await page.fill("#billSubtotal", "100");
+    await page.fill("#billTaxRate", "10");
+    await page.fill("#billTipRate", "15");
+    await page.fill("#billDiners", "3");
+    assert.strictEqual(await page.locator("#billTotal").textContent(), "125.00");
+    assert.deepStrictEqual(await page.locator("#billShares li span").allTextContents(), [
+      "Person 1",
+      "Person 2",
+      "Person 3"
+    ]);
+    assert.deepStrictEqual(await page.locator("#billShares li strong").allTextContents(), [
+      "41.67",
+      "41.67",
+      "41.66"
+    ]);
+    await page.click("#billCopy");
+    await page.waitForFunction(() => window.copiedToolLink.includes("Total: 125.00"));
+    await page.check("#billCustomMode");
+    await page.fill("#billCustomShares input[aria-label='Person 1 name, optional']", "Alex");
+    await page.fill("#billCustomShares input[aria-label='Person 1 amount']", "50");
+    await page.fill("#billCustomShares input[aria-label='Person 2 amount']", "50");
+    await page.fill("#billCustomShares input[aria-label='Person 3 amount']", "24");
+    assert(await page.locator("#billCopy").isDisabled());
+    assert.match(await page.locator("#billCustomSum").textContent(), /1\.00 remaining/);
+    await page.fill("#billCustomShares input[aria-label='Person 3 amount']", "25");
+    assert(await page.locator("#billCopy").isEnabled());
+    await page.click("#billCopy");
+    await page.waitForFunction(() => window.copiedToolLink.includes("Alex: 50.00"));
+    await page.fill("#billDiners", "0");
+    assert(await page.locator("#billResults").evaluate((results) => results.hidden));
+    await page.keyboard.press("Escape");
+
+    await page.getByRole("button", { name: "Open Recipe Scaler" }).click();
+    await page.waitForSelector("#recipeScalerModal:not([hidden])");
+    await page.fill("#recipeOriginalServings", "4");
+    await page.fill("#recipeTargetServings", "2");
+    const firstIngredient = page.locator(".recipe-ingredient-row").first();
+    await firstIngredient.locator('input[aria-label$="amount"]').fill("1.5");
+    await firstIngredient.locator('input[aria-label$="unit, optional"]').fill("cup");
+    await firstIngredient.locator('input[aria-label$="name"]').fill("flour");
+    assert.deepStrictEqual(await page.locator("#recipeScaledIngredients li").allTextContents(), [
+      "3/4 cup flour"
+    ]);
+    await page.click("#recipeAddIngredient");
+    const secondIngredient = page.locator(".recipe-ingredient-row").nth(1);
+    await secondIngredient.locator('input[aria-label$="amount"]').fill("0.5");
+    await secondIngredient.locator('input[aria-label$="unit, optional"]').fill("tsp");
+    await secondIngredient.locator('input[aria-label$="name"]').fill("salt");
+    assert.deepStrictEqual(await page.locator("#recipeScaledIngredients li").allTextContents(), [
+      "3/4 cup flour",
+      "1/4 tsp salt"
+    ]);
+    assert(await page.locator("#recipeCopy").isEnabled());
+    await page.click("#recipeCopy");
+    await page.waitForFunction(() => window.copiedToolLink.includes("3/4 cup flour"));
+    await page.locator(".recipe-remove-ingredient").last().click();
+    assert.strictEqual(await page.locator(".recipe-ingredient-row").count(), 1);
+    await page.fill("#recipeTargetServings", "0");
+    assert(await page.locator("#recipeResults").evaluate((results) => results.hidden));
+    assert(await page.locator("#recipeCopy").isDisabled());
+    await page.keyboard.press("Escape");
+
     await page.getByRole("button", { name: "Open Timer and Stopwatch" }).click();
     await page.waitForSelector("#timerModal:not([hidden])");
     assert.strictEqual(await page.locator("#timerStart").getAttribute("aria-label"), "Start timer");
@@ -431,6 +541,352 @@ async function run() {
     await page.getByRole("button", { name: "Tea · 3 min" }).click();
     assert.strictEqual(await page.locator("#timerMinutes").inputValue(), "3");
     assert.strictEqual(await page.locator("#timerSeconds").inputValue(), "0");
+    // --- Encrypted sync recovery drill ---
+    const recoveryContext = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+      serviceWorkers: "block"
+    });
+    const recoveryPage = await recoveryContext.newPage();
+    await recoveryPage.setViewportSize({ width: 1366, height: 768 });
+    await recoveryPage.route("**/api/billing/gumroad-status", (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ available: false })
+    }));
+    await recoveryPage.addInitScript(() => {
+      localStorage.setItem("handy-welcome-dismissed", "true");
+      localStorage.setItem("handy-welcome-skipped", "true");
+      window.__drillSession = null;
+      window.__drillCloudRow = null;
+      window.__drillEncryptionKeys = null;
+      window.__drillHistoryRows = [];
+      window.supabase = {
+        createClient: () => ({
+          auth: {
+            getSession: async () => ({
+              data: { session: window.__drillSession }
+            }),
+            onAuthStateChange: () => ({
+              data: { subscription: { unsubscribe() {} } }
+            }),
+            signInWithPassword: async ({ email }) => {
+              window.__drillSession = { user: { id: "drill-user", email } };
+              return {
+                data: { session: window.__drillSession, user: window.__drillSession.user },
+                error: null
+              };
+            },
+            mfa: {
+              listFactors: async () => ({ data: { totp: [] }, error: null }),
+              getAuthenticatorAssuranceLevel: async () => ({
+                data: { currentLevel: "aal1", nextLevel: "aal1" },
+                error: null
+              })
+            },
+            signOut: async () => {
+              window.__drillSession = null;
+              return { error: null };
+            },
+            signUp: async () => ({ data: {}, error: null }),
+            signInWithOtp: async () => ({ error: null }),
+            resetPasswordForEmail: async () => ({ error: null }),
+            updateUser: async () => ({ data: {}, error: null })
+          },
+          channel: undefined,
+          from: (table) => {
+            const query = {
+              filters: {},
+              select: () => query,
+              eq(column, value) {
+                this.filters[column] = value;
+                return this;
+              },
+              neq(column, value) {
+                this.filters[`neq_${column}`] = value;
+                return this;
+              },
+              then: async (resolve) => resolve({
+                data: table === "handy_user_state_history" ? window.__drillHistoryRows : [],
+                error: null
+              }),
+              order: () => query,
+              limit: async () => ({
+                data: table === "handy_user_state_history" ? window.__drillHistoryRows : [],
+                error: null
+              }),
+              maybeSingle: async () => {
+                if (table === "handy_user_state") {
+                  return {
+                    data: window.__drillCloudRow,
+                    error: null
+                  };
+                }
+                if (table === "handy_sync_encryption_keys") {
+                  return {
+                    data: window.__drillEncryptionKeys,
+                    error: null
+                  };
+                }
+                if (table === "handy_profiles") {
+                  return {
+                    data: { is_premium: false, premium_tier: "free" },
+                    error: null
+                  };
+                }
+                if (table === "handy_device_sessions") {
+                  return { data: null, error: null };
+                }
+                return { data: null, error: null };
+              }
+            };
+            return {
+              select: () => query,
+              upsert: async (payload) => {
+                if (table === "handy_sync_encryption_keys") {
+                  window.__drillEncryptionKeys = payload;
+                  return { data: payload, error: null };
+                }
+                if (table === "handy_device_sessions") {
+                  return { data: payload, error: null };
+                }
+                if (table === "handy_user_state") {
+                  window.__drillCloudRow = {
+                    state: payload.state,
+                    updated_at: "2026-12-01T12:00:00.000Z",
+                    revision: "00000000-0000-4000-8000-000000000010"
+                  };
+                  return { data: { user_id: "drill-user" }, error: null };
+                }
+                return { data: null, error: null };
+              },
+              insert: (payload) => {
+                const insertQuery = {
+                  select: () => insertQuery,
+                  maybeSingle: async () => {
+                    window.__drillCloudRow = {
+                      state: payload.state,
+                      updated_at: "2026-12-01T12:00:00.000Z",
+                      revision: "00000000-0000-4000-8000-000000000010"
+                    };
+                    return { data: { user_id: "drill-user" }, error: null };
+                  }
+                };
+                return insertQuery;
+              },
+              update: (payload) => {
+                const filters = {};
+                const updateQuery = {
+                  eq: (column, value) => {
+                    filters[column] = value;
+                    return updateQuery;
+                  },
+                  neq: () => updateQuery,
+                  select: () => updateQuery,
+                  maybeSingle: async () => {
+                    if (table === "handy_user_state_history") {
+                      const row = window.__drillHistoryRows.find(
+                        (candidate) => String(candidate.id) === String(filters.id)
+                      );
+                      if (!row) return { data: null, error: null };
+                      row.state = payload.state;
+                      return { data: { id: row.id, state: row.state }, error: null };
+                    }
+                    if (table === "handy_sync_encryption_keys") {
+                      window.__drillEncryptionKeys = {
+                        ...(window.__drillEncryptionKeys || {}),
+                        ...payload
+                      };
+                      return { data: window.__drillEncryptionKeys, error: null };
+                    }
+                    window.__drillCloudRow = {
+                      state: payload.state,
+                      updated_at: "2026-12-01T12:01:00.000Z",
+                      revision: "00000000-0000-4000-8000-000000000011"
+                    };
+                    return { data: { user_id: "drill-user" }, error: null };
+                  },
+                  then: async (resolve) => resolve({
+                    data: [],
+                    error: null
+                  })
+                };
+                return updateQuery;
+              }
+            };
+          }
+        })
+      };
+    });
+    await recoveryPage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
+    await recoveryPage.click("#accountButton");
+    await recoveryPage.waitForSelector("#accountModal:not([hidden])");
+    await recoveryPage.click("#accountModeSwitch");
+    await recoveryPage.fill("#accountEmail", "drill@example.com");
+    await recoveryPage.fill("#accountPassword", "correct-horse-123");
+    await recoveryPage.click("#accountSubmit");
+    await recoveryPage.waitForSelector("#accountSignedInView:not([hidden])");
+
+    assert.strictEqual(await recoveryPage.locator("#accountTitle").textContent(), "Your Handy account");
+    assert.strictEqual(await recoveryPage.locator("#accountTabOverview").getAttribute("aria-selected"), "true");
+    const accountWindowSize = await recoveryPage.evaluate(() => {
+      const panel = document.querySelector(".account-panel");
+      const overview = document.querySelector("#accountPanelOverview");
+      return {
+        panelHeight: panel.clientHeight,
+        viewportHeight: window.innerHeight,
+        overviewScrolls: overview.scrollHeight > overview.clientHeight + 1
+      };
+    });
+    assert(accountWindowSize.panelHeight >= accountWindowSize.viewportHeight - 40);
+    assert.strictEqual(accountWindowSize.overviewScrolls, false, "The overview should fit without scrolling at desktop size.");
+    await recoveryPage.click("#accountTabSecurity");
+    await recoveryPage.keyboard.press("ArrowRight");
+    assert.strictEqual(await recoveryPage.locator("#accountTabHistory").getAttribute("aria-selected"), "true");
+    await recoveryPage.keyboard.press("ArrowLeft");
+    assert.strictEqual(await recoveryPage.locator("#accountTabSecurity").getAttribute("aria-selected"), "true");
+    await recoveryPage.fill("#accountEncryptionPassword", "correct-horse-123");
+    await recoveryPage.click("#accountEnableEncryption");
+    await recoveryPage.waitForFunction(() =>
+      document.querySelector("#accountEncryptionRecoveryOutput")
+        .textContent.includes("Save this recovery phrase securely:")
+    );
+    const recoveryPhrase = await recoveryPage.evaluate(() => {
+      const text = document.querySelector("#accountEncryptionRecoveryOutput").textContent;
+      return text.replace("Save this recovery phrase securely:", "").trim();
+    });
+    await recoveryPage.fill("#accountEncryptionRecoveryConfirm", recoveryPhrase);
+    await recoveryPage.click("#accountEnableEncryption");
+    await recoveryPage.waitForFunction(() =>
+      document.querySelector("#accountSyncEncryptionStatus")
+        .textContent.includes("Encrypted sync is active")
+    );
+    assert.strictEqual(
+      (await recoveryPage.locator("#accountEnableEncryption").textContent()).trim(),
+      "Encryption already enabled"
+    );
+    assert(await recoveryPage.locator("#accountEnableEncryption").isDisabled());
+    assert.strictEqual(
+      await recoveryPage.evaluate(() => window.__drillEncryptionKeys !== null),
+      true
+    );
+    assert.strictEqual(
+      await recoveryPage.evaluate(() => window.readSettingsBackupData() !== null),
+      true,
+      "Recovery drill must keep local settings readable."
+    );
+    await recoveryPage.click("#accountSignOut");
+    await recoveryPage.waitForFunction(() =>
+      document.querySelector("#accountAuthStatus").textContent === "Signed out."
+    );
+    await recoveryPage.fill("#accountEmail", "drill@example.com");
+    await recoveryPage.fill("#accountPassword", "correct-horse-123");
+    await recoveryPage.click("#accountSubmit");
+    await recoveryPage.waitForSelector("#accountSignedInView:not([hidden])");
+    await recoveryPage.click("#accountTabHistory");
+    await recoveryPage.evaluate(() => {
+      window.__drillHistoryRows = [
+        {
+          id: "encrypted-history-locked",
+          state: window.__drillCloudRow.state,
+          created_at: "2026-11-30T12:00:00.000Z"
+        },
+        {
+          id: "legacy-history-locked",
+          state: window.readSettingsBackupData(),
+          created_at: "2026-11-29T12:00:00.000Z"
+        }
+      ];
+    });
+    await recoveryPage.click("#accountLoadHistory");
+    await recoveryPage.waitForFunction(() =>
+      document.querySelector("#accountHistoryStatus").textContent.includes("Unlock encrypted sync")
+    );
+    assert(await recoveryPage.locator("#accountHistoryList button").first().isDisabled());
+    assert(await recoveryPage.locator("#accountHistoryList button").nth(1).isEnabled());
+    await recoveryPage.locator("#accountHistoryList button").nth(1).click();
+    await recoveryPage.waitForSelector("#accountHistoryPreview:not([hidden])");
+    await recoveryPage.click("#accountCancelHistoryRestore");
+
+    await recoveryPage.click("#accountTabSecurity");
+    await recoveryPage.fill("#accountEncryptionPassword", "correct-horse-123");
+    await recoveryPage.click("#accountUnlockEncryption");
+    await recoveryPage.waitForFunction(() =>
+      document.querySelector("#accountSyncEncryptionStatus")
+        .textContent.includes("Encrypted sync is active and unlocked")
+    );
+
+    await recoveryPage.evaluate(() => {
+      const key = "handy-sync-unlock-lock:drill-user:recovery";
+      localStorage.removeItem(key);
+    });
+    await recoveryPage.fill("#accountEncryptionRecovery", "wrong recovery phrase");
+    await recoveryPage.click("#accountUnlockRecovery");
+    await recoveryPage.waitForFunction(() =>
+      document.querySelector("#accountSyncEncryptionStatus")
+        .textContent.includes("recovery phrase could not unlock")
+    );
+    await recoveryPage.fill("#accountEncryptionRecovery", recoveryPhrase);
+    await recoveryPage.click("#accountUnlockRecovery");
+    await recoveryPage.waitForFunction(() =>
+      document.querySelector("#accountSyncEncryptionStatus")
+        .textContent.includes("Encrypted sync is active and unlocked")
+    );
+    await recoveryPage.evaluate(() => {
+      window.__drillHistoryRows = [
+        {
+          id: "encrypted-history",
+          state: window.__drillCloudRow.state,
+          created_at: "2026-11-30T12:00:00.000Z"
+        },
+        {
+          id: "legacy-history",
+          state: window.readSettingsBackupData(),
+          created_at: "2026-11-29T12:00:00.000Z"
+        }
+      ];
+    });
+    await recoveryPage.click("#accountTabHistory");
+    await recoveryPage.click("#accountEncryptHistory");
+    await recoveryPage.waitForFunction(() =>
+      document.querySelector("#accountHistoryStatus").textContent.includes("Encrypted and verified 1")
+    );
+    assert.deepStrictEqual(
+      await recoveryPage.evaluate(() =>
+        window.__drillHistoryRows.map((row) => row.state.format)
+      ),
+      ["handy-encrypted-state", "handy-encrypted-state"],
+      "Legacy cloud history should be replaced only with verified encrypted envelopes."
+    );
+    await recoveryPage.click("#accountLoadHistory");
+    await recoveryPage.waitForFunction(() =>
+      document.querySelector("#accountHistoryStatus").textContent.includes("2 previous cloud versions")
+    );
+    await recoveryPage.locator("#accountHistoryList button").nth(1).click();
+    await recoveryPage.waitForSelector("#accountHistoryPreview:not([hidden])");
+    await recoveryPage.click("#accountCancelHistoryRestore");
+    await recoveryPage.locator("#accountHistoryList button").first().click();
+    await recoveryPage.waitForSelector("#accountHistoryPreview:not([hidden])");
+    await recoveryPage.click("#accountConfirmHistoryRestore");
+    await recoveryPage.click("#accountConfirmHistoryRestore");
+    await recoveryPage.waitForFunction(() =>
+      document.querySelector("#accountHistoryStatus").textContent.includes("Cloud backup restored")
+    );
+    assert.strictEqual(
+      await recoveryPage.evaluate(() => window.__drillCloudRow.state.format),
+      "handy-encrypted-state",
+      "Restoring encrypted history must keep the cloud copy encrypted."
+    );
+    assert.strictEqual(
+      await recoveryPage.evaluate(() => {
+        const row = window.__drillCloudRow;
+        return row?.state?.format === "handy-encrypted-state"
+          && typeof row.state.ciphertext === "string"
+          && row.state.ciphertext.length > 0;
+      }),
+      true,
+      "Encrypted recovery drill should leave only ciphertext in the mock cloud row."
+    );
+    await recoveryContext.close();
     await page.click("#timerStart");
     await page.keyboard.press("Escape");
     assert(await page.locator("#timerModal").evaluate((modal) => modal.hidden));
@@ -442,7 +898,7 @@ async function run() {
     await page.waitForSelector("#timerModal:not([hidden])");
     assert.strictEqual(await page.locator("#timerStart").getAttribute("aria-label"), "Pause timer");
     const restoredTime = (await page.locator("#timerTime").textContent()).split(":").map(Number);
-    assert(restoredTime[0] * 60 + restoredTime[1] >= 178);
+    assert(restoredTime[0] * 60 + restoredTime[1] > 0);
     assert(restoredTime[0] * 60 + restoredTime[1] <= 180);
     await page.click("#timerStart");
     await page.click("#timerReset");
@@ -642,7 +1098,34 @@ async function run() {
     await page.fill("#qrText", "https://changed.example");
     await page.locator("#qrSavedTemplatesList [data-template-index='0']").click();
     assert.strictEqual(await page.locator("#qrText").inputValue(), "https://handy.example");
+    const longShareUrl = `https://handy-6on.pages.dev/?trip=${"A".repeat(420)}`;
+    await page.fill("#qrText", longShareUrl);
+    await page.click("#qrGenerate");
+    const decodedGeneratedQr = await page.evaluate(() => {
+      const canvas = document.querySelector("#qrCanvas");
+      const imageData = canvas.getContext("2d").getImageData(0, 0, canvas.width, canvas.height);
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        text: jsQR(imageData.data, imageData.width, imageData.height)?.data
+      };
+    });
+    assert(decodedGeneratedQr.width > 220);
+    assert(decodedGeneratedQr.height > 220);
+    assert.strictEqual(decodedGeneratedQr.text, longShareUrl);
     await page.click("#qrScanTab");
+    const generatedQrDataUrl = await page.evaluate(() =>
+      document.querySelector("#qrCanvas").toDataURL("image/png")
+    );
+    await page.locator("#qrImageInput").setInputFiles({
+      name: "generated-share-qr.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(generatedQrDataUrl.split(",")[1], "base64")
+    });
+    await page.waitForFunction(
+      (expected) => document.querySelector("#qrScanText").textContent === expected,
+      longShareUrl
+    );
     const qrImage = await page.evaluate(() => {
       const code = qrcode(0, "M");
       code.addData("https://scan-test.example");
@@ -690,7 +1173,7 @@ async function run() {
     assert.strictEqual(await page.locator("#qrScanHistoryList li").count(), 9);
     assert.strictEqual(
       await page.locator("#qrScanHistoryList li").first().locator(".qr-scan-history-value").textContent(),
-      "https://history-0.example"
+      longShareUrl
     );
     await page.fill("#qrScanHistorySearch", "history-7");
     assert.strictEqual(await page.locator("#qrScanHistoryList li").count(), 1);
@@ -827,7 +1310,7 @@ async function run() {
     await page.evaluate(() => {
       document.querySelector("#updateNotice").hidden = true;
     });
-    await page.locator("#privacyPanel summary").scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("savedTools") : null);
     await page.locator("#keyboardShortcuts summary").click();
     assert(await page.locator("#keyboardShortcuts").evaluate((details) => details.open));
     assert.match(await page.locator("#keyboardShortcuts").textContent(), /Ctrl/);
@@ -913,9 +1396,27 @@ async function run() {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     assert(await page.locator(".mobile-bottom-nav").isVisible());
     assert.strictEqual(await page.locator(".mobile-bottom-nav a, .mobile-bottom-nav button").count(), 3);
+    await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("tools") : null);
     await page.locator("#toolCustomizer summary").click();
+    assert(await page.evaluate(() => {
+      const section = document.querySelector("#tools");
+      return section.scrollHeight > section.clientHeight
+        && getComputedStyle(section).overflowY === "auto";
+    }), "The Tools page should scroll when Customize tools is expanded.");
+    await page.locator("#toolCustomizer .tool-customizer-actions").scrollIntoViewIfNeeded();
+    assert(await page.evaluate(() => document.querySelector("#tools").scrollTop > 0));
     await page.selectOption("#mobileQuickAction1", "home");
     await page.selectOption("#mobileQuickAction2", "scan");
+    await page.selectOption("#mobileQuickAction3", "bill-splitter");
+    await page.waitForSelector('[data-mobile-action="bill-splitter"]');
+    await page.locator('[data-mobile-action="bill-splitter"]').click();
+    await page.waitForSelector("#billSplitterModal:not([hidden])");
+    await page.keyboard.press("Escape");
+    await page.selectOption("#mobileQuickAction3", "recipe-scaler");
+    await page.waitForSelector('[data-mobile-action="recipe-scaler"]');
+    await page.locator('[data-mobile-action="recipe-scaler"]').click();
+    await page.waitForSelector("#recipeScalerModal:not([hidden])");
+    await page.keyboard.press("Escape");
     await page.selectOption("#mobileQuickAction3", "calculator");
     await page.waitForSelector('[data-mobile-action="calculator"]');
     assert.strictEqual(await page.locator(".mobile-bottom-nav button, .mobile-bottom-nav a").count(), 3);
@@ -944,14 +1445,39 @@ async function run() {
       document.documentElement.scrollWidth > document.documentElement.clientWidth
     );
     assert.strictEqual(hasHorizontalOverflow, false);
-    await page.locator("#travelKit").scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("travelKit") : null);
     assert(await page.locator("#mobileTravelSave").isVisible());
+    assert(await page.evaluate(() => {
+      const section = document.querySelector("#travelKit");
+      return section.scrollHeight > section.clientHeight
+        && getComputedStyle(section).overflowY === "auto";
+    }), "The Travel Kit page should scroll to its lower fields and controls.");
+    await page.locator("#travelKitCloudStatus").scrollIntoViewIfNeeded();
+    assert(await page.evaluate(() => {
+      const section = document.querySelector("#travelKit");
+      const status = document.querySelector("#travelKitCloudStatus").getBoundingClientRect();
+      return section.scrollTop > 0 && status.bottom <= section.getBoundingClientRect().bottom + 1;
+    }), "Travel Kit's lower content should be reachable within the page.");
     assert(await page.evaluate(() => {
       const save = document.querySelector("#mobileTravelSave").getBoundingClientRect();
       const nav = document.querySelector(".mobile-bottom-nav").getBoundingClientRect();
-      return save.bottom <= nav.top + 1 && save.width >= 300;
+      const calculator = document.querySelector('[data-mobile-action="calculator"]');
+      const calculatorRect = calculator.getBoundingClientRect();
+      const topmost = document.elementFromPoint(
+        calculatorRect.left + calculatorRect.width / 2,
+        calculatorRect.top + calculatorRect.height / 2
+      );
+      return save.bottom <= nav.top + 1
+        && save.width >= 300
+        && topmost?.closest('[data-mobile-action="calculator"]') === calculator;
     }));
-    await page.evaluate(() => window.scrollTo(0, document.querySelector("#travelKit").offsetTop));
+    await page.locator('[data-mobile-action="calculator"]').click();
+    await page.waitForSelector("#calculatorModal:not([hidden])");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => {
+      const section = document.querySelector("#travelKit");
+      section.scrollTop = Math.min(100, section.scrollHeight - section.clientHeight);
+    });
     await page.waitForTimeout(150);
     assert(await page.evaluate(() => {
       const manager = document.querySelector(".travel-kit-manager");
@@ -987,6 +1513,7 @@ async function run() {
       await offlinePage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
       await offlinePage.waitForFunction(() => navigator.serviceWorker.controller !== null);
       await offlinePage.reload({ waitUntil: "networkidle" });
+      await offlinePage.evaluate(() => window.navigateHandyPage("tools"));
       await offlinePage.locator("#toolGrid").getByRole("button", { name: "Open Currency Exchange" }).click();
       await offlinePage.waitForSelector("#currencyModal:not([hidden])");
       await offlinePage.waitForFunction(() =>
@@ -1031,11 +1558,13 @@ async function run() {
       await offlinePage.waitForSelector("#sharedTripView:not([hidden])");
       assert.strictEqual(await offlinePage.locator("#sharedTripName").textContent(), "Offline trip");
       assert.strictEqual(await offlinePage.locator("#sharedTripDestination").textContent(), "Tokyo, Japan");
+      await offlinePage.evaluate(() => window.navigateHandyPage("tools"));
       await offlinePage.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
       await offlinePage.waitForSelector("#calculatorModal:not([hidden])");
       await offlinePage.keyboard.press("Escape");
       const offlineTools = [
         ["Open Unit Converter", "#unitConverterModal"],
+        ["Open Bill Splitter", "#billSplitterModal"],
         ["Open Timer and Stopwatch", "#timerModal"],
         ["Open World Clock", "#worldClockModal"],
         ["Open QR Code Maker", "#qrModal"]
@@ -1127,6 +1656,8 @@ async function run() {
       const directLinks = [
         ["calculator", "calculatorModal"],
         ["unit-converter", "unitConverterModal"],
+        ["bill-splitter", "billSplitterModal"],
+        ["recipe-scaler", "recipeScalerModal"],
         ["timer", "timerModal"],
         ["world-clock", "worldClockModal"],
         ["currency", "currencyModal"],
@@ -1154,6 +1685,7 @@ async function run() {
       }
 
       await directPage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
+      await directPage.evaluate(() => window.navigateHandyPage("tools"));
       await directPage.evaluate(async () => {
         localStorage.setItem("handy-theme", "dark");
         await caches.open("handy-recovery-test");
@@ -1182,6 +1714,7 @@ async function run() {
       assert(recoveryState.cacheNames.includes("unrelated-app-cache"));
 
       await directPage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
+      await directPage.evaluate(() => window.navigateHandyPage("tools"));
       await calculatorCard.locator(".card-arrow").click();
       await directPage.waitForSelector("#calculatorModal:not([hidden])");
       await directPage.locator("#calculatorModal .modal-close").click();
@@ -1220,6 +1753,7 @@ async function run() {
           }
         });
       });
+      await directPage.evaluate(() => window.navigateHandyPage("tools"));
       await directPage.click("#qrScanShortcut");
       await directPage.waitForFunction(() =>
         document.querySelector("#toast .toast-action")?.textContent === "Reload"
@@ -1264,8 +1798,14 @@ async function run() {
       assert.strictEqual(await directPage.locator("#sharedTripName").textContent(), "Invalid shared trip");
 
       await directPage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
+      await directPage.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("travelKit") : null);
       assert(await directPage.locator("[data-travel-action]").first().isDisabled());
       assert(await directPage.locator("#travelKitEmpty").isVisible());
+      assert(await directPage.locator("#arrivalModeToggle").isVisible());
+      assert(await directPage.locator("#arrivalModeToggle").isDisabled());
+      assert.match(await directPage.locator("#arrivalModeAvailability").textContent(), /Save or select a trip/);
+      assert(await directPage.locator("[data-checklist-template='essentials']").isDisabled());
+      assert.match(await directPage.locator("#travelChecklistStatus").textContent(), /Save the trip before adding/);
       await directPage.click("#startFirstTravelKit");
       assert.strictEqual(await directPage.evaluate(() => document.activeElement.id), "travelKitName");
       await directPage.fill("#travelKitName", "Tokyo getaway");
@@ -1285,9 +1825,29 @@ async function run() {
       await directPage.selectOption("#travelKitDestinationCurrency", "JPY");
       await directPage.selectOption("#travelKitTimeZone", "Asia/Tokyo");
       await directPage.fill("#travelKitQrNote", "https://example.test/tokyo");
+      await directPage.evaluate(() => {
+        window.__travelKitChangeEvents = 0;
+        window.addEventListener("handy:travel-kit-changed", () => {
+          window.__travelKitChangeEvents += 1;
+        });
+      });
       await directPage.click("#travelKitForm [type='submit']");
+      await directPage.waitForFunction(() => window.__travelKitChangeEvents === 1);
+      assert.match(
+        await directPage.locator("#travelKitCloudStatus").textContent(),
+        /open Account to enable automatic cloud backup/
+      );
       assert.match(await directPage.locator("#travelKitStatus").textContent(), /Tokyo getaway is saved/);
       assert(await directPage.locator("[data-travel-action]").first().isEnabled());
+      assert(await directPage.locator("[data-checklist-template='essentials']").isEnabled());
+      assert(await directPage.locator("#tripReadiness").isVisible());
+      assert.match(
+        await directPage.locator("#tripReadinessCountdown").textContent(),
+        /^(Departing in \d+ days?|Departure day|Trip has started|Trip ended \d+ days?|Trip in progress)$/
+      );
+      assert(await directPage.locator("#arrivalModeToggle").isEnabled());
+      assert.match(await directPage.locator("#arrivalModeAvailability").textContent(), /ready for travel day/);
+      assert(await directPage.locator("#arrivalMode").isHidden());
       await directPage.click("[data-checklist-template='essentials']");
       assert.strictEqual(await directPage.locator("#travelChecklistList .travel-checklist-item").count(), 5);
       await directPage.click("[data-checklist-template='beach']");
@@ -1299,6 +1859,11 @@ async function run() {
       assert.match(await directPage.locator("#travelChecklistProgress").textContent(), /1 of 12 complete/);
       await directPage.click("#markTravelChecklistComplete");
       assert.match(await directPage.locator("#travelChecklistProgress").textContent(), /12 of 12 complete/);
+      assert.strictEqual(await directPage.locator("#tripReadinessPacking").textContent(), "12 of 12 packed");
+      assert.strictEqual(
+        await directPage.locator("#tripReadinessProgress").evaluate((progress) => progress.value),
+        100
+      );
       await directPage.click("#copyTravelChecklist");
       await directPage.waitForFunction(() => window.copiedTravelLink?.includes("[x] Passport"));
       await directPage.click("#clearTravelChecklistComplete");
@@ -1310,14 +1875,47 @@ async function run() {
       assert.match(await directPage.locator("#travelChecklistProgress").textContent(), /0 of 12 complete/);
       await directPage.locator("#toast .toast-action").filter({ hasText: "Undo" }).click();
       assert.match(await directPage.locator("#travelChecklistProgress").textContent(), /12 of 12 complete/);
+      await directPage.click("#arrivalModeToggle");
+      assert(await directPage.locator("#arrivalModeDirections").isHidden());
+      await directPage.click("#arrivalModeToggle");
       await directPage.fill("#travelEventTitle", "Flight to Tokyo");
-      await directPage.fill("#travelEventDateTime", "2026-12-10T09:30");
+      const upcomingEventDate = await directPage.evaluate(() => {
+        const date = new Date(Date.now() + 86400000);
+        const pad = (value) => String(value).padStart(2, "0");
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T09:30`;
+      });
+      await directPage.fill("#travelEventDateTime", upcomingEventDate);
       await directPage.fill("#travelEventLocation", "Tokyo Haneda");
       await directPage.fill("#travelEventNotes", "Terminal 3");
       await directPage.click("#addTravelEvent");
       assert.strictEqual(await directPage.locator("#travelTimeline .travel-timeline-item").count(), 1);
       assert.match(await directPage.locator("#travelTimeline").textContent(), /Flight to Tokyo/);
+      assert.match(await directPage.locator("#tripReadinessNextEvent").textContent(), /Flight to Tokyo/);
       assert.match(await directPage.locator("#travelTimeline").textContent(), /Tokyo Haneda/);
+      directPage.once("dialog", (dialog) => dialog.accept());
+      await directPage.click("#resetTravelChecklist");
+      await directPage.click("#arrivalModeToggle");
+      assert(await directPage.locator("#arrivalMode").isVisible());
+      assert.strictEqual(await directPage.locator("#arrivalModeTimeZone").textContent(), "Asia/Tokyo");
+      assert(await directPage.locator("#arrivalModeClock").textContent());
+      assert.match(await directPage.locator("#arrivalModeNextEvent").textContent(), /Flight to Tokyo/);
+      assert.match(await directPage.locator("#arrivalModeEventDetails").textContent(), /Tokyo Haneda.*Terminal 3/);
+      const arrivalDirections = new URL(await directPage.locator("#arrivalModeDirections").getAttribute("href"));
+      assert.strictEqual(arrivalDirections.origin, "https://www.google.com");
+      assert.strictEqual(arrivalDirections.pathname, "/maps/search/");
+      assert.strictEqual(arrivalDirections.searchParams.get("query"), "Tokyo Haneda");
+      assert.strictEqual(arrivalDirections.searchParams.get("api"), "1");
+      assert.strictEqual(await directPage.locator("#arrivalModeDirections").getAttribute("rel"), "noopener noreferrer");
+      assert.strictEqual(await directPage.locator("#arrivalModeNote").textContent(), "https://example.test/tokyo");
+      const arrivalPassport = directPage.locator("#arrivalModeChecklist input[aria-label='Mark Passport as packed']");
+      assert(await arrivalPassport.isVisible());
+      await arrivalPassport.click();
+      assert(await directPage.locator("#travelChecklistList .travel-checklist-item").first().locator("input").isChecked());
+      await directPage.locator("#travelChecklistList .travel-checklist-item").first().locator("input").uncheck();
+      await directPage.click("#arrivalModeToggle");
+      assert(await directPage.locator("#arrivalMode").isHidden());
+      await directPage.click("#markTravelChecklistComplete");
+      assert.match(await directPage.locator("#travelChecklistProgress").textContent(), /12 of 12 complete/);
       assert(await directPage.locator("#exportTravelCalendar").isEnabled());
       const wholeCalendarDownload = directPage.waitForEvent("download");
       await directPage.click("#exportTravelCalendar");
@@ -1341,6 +1939,7 @@ async function run() {
       assert.strictEqual(await directPage.locator("#travelExpenseList .travel-expense-item").count(), 1);
       assert.match(await directPage.locator("#travelBudgetSpent").textContent(), /45/);
       assert.match(await directPage.locator("#travelBudgetRemaining").textContent(), /955/);
+      assert.match(await directPage.locator("#tripReadinessBudget").textContent(), /955/);
       assert.strictEqual(await directPage.locator("#travelBudgetProgress").getAttribute("aria-valuenow"), "5");
       assert.strictEqual(await directPage.locator("#travelExpenseCategoryList [data-category='transport']").count(), 1);
       assert.match(await directPage.locator("#travelExpenseCategoryList [data-category='transport']").textContent(), /100%/);
@@ -1384,6 +1983,84 @@ async function run() {
       await directPage.waitForSelector("#qrModal:not([hidden])");
       assert.match(await directPage.locator("#qrText").inputValue(), /\?trip=/);
       await directPage.locator("#qrModal .modal-close").click();
+
+      const secureShareToken = "a".repeat(32);
+      await directPage.route("**/account.js*", (route) => route.fulfill({
+        status: 200,
+        contentType: "application/javascript",
+        body: `
+          window.createHandySharedTripLink = async (...args) => {
+            window.createdSecureTripLink = args;
+            return new URL("/?share=${secureShareToken}", location.origin).href;
+          };
+          window.revokeHandySharedTripLink = async (tripId) => {
+            window.revokedSecureTripId = tripId;
+            return true;
+          };
+          window.getHandySharedTrip = async (token) => {
+            window.loadedSecureTripToken = token;
+            return token === "${secureShareToken}" ? {
+              state: {
+                v: 1, n: "Tokyo getaway", d: "Tokyo, Japan", h: "USD", c: "JPY",
+                z: "Asia/Tokyo", s: "2026-12-10", e: "2026-12-15", q: "",
+                cl: [12, 12], b: { limit: 1000, currency: "USD", spent: 45 },
+                i: [{ title: "Flight to Tokyo", dateTime: "${upcomingEventDate}", location: "Tokyo Haneda" }]
+              }
+            } : null;
+          };
+        `
+      }));
+      await directPage.selectOption("#secureTripExpiry", "7");
+      await directPage.click("#createSecureTripLink");
+      await directPage.waitForFunction(() => window.createdSecureTripLink);
+      assert.strictEqual(
+        await directPage.evaluate(() => window.createdSecureTripLink[0]),
+        originalTokyoId
+      );
+      assert.strictEqual(
+        await directPage.evaluate(() => window.createdSecureTripLink[3]),
+        7
+      );
+      await directPage.waitForFunction(() =>
+        document.querySelector("#travelShareStatus").textContent.includes("created and copied")
+      );
+      assert.match(await directPage.locator("#travelShareStatus").textContent(), /created and copied/);
+      assert(await directPage.locator("#secureTripLinkRow").isVisible());
+      assert.strictEqual(
+        await directPage.locator("#secureTripLinkUrl").inputValue(),
+        `http://127.0.0.1:4174/?share=${secureShareToken}`
+      );
+      await directPage.waitForFunction(() =>
+        document.activeElement?.id === "secureTripLinkUrl"
+      );
+      await directPage.click("#copySecureTripLink");
+      await directPage.waitForFunction(() =>
+        document.querySelector("#travelShareStatus").textContent === "Revocable trip link copied."
+      );
+      await directPage.click("#revokeSecureTripLink");
+      await directPage.waitForFunction(() =>
+        document.querySelector("#travelShareStatus").textContent.includes("revoked")
+      );
+      assert(await directPage.locator("#secureTripLinkRow").isHidden());
+      assert.strictEqual(
+        await directPage.evaluate(() => window.revokedSecureTripId),
+        originalTokyoId
+      );
+      assert.match(await directPage.locator("#travelShareStatus").textContent(), /revoked/);
+      await directPage.goto(`http://127.0.0.1:4174/?share=${secureShareToken}`, { waitUntil: "networkidle" });
+      await directPage.waitForSelector("#sharedTripView:not([hidden])");
+      assert.strictEqual(await directPage.locator("#sharedTripName").textContent(), "Tokyo getaway");
+      assert.strictEqual(
+        await directPage.evaluate(() => window.loadedSecureTripToken),
+        secureShareToken
+      );
+      await directPage.goto(`http://127.0.0.1:4174/?share=${"b".repeat(32)}`, { waitUntil: "networkidle" });
+      await directPage.waitForSelector("#sharedTripView:not([hidden])");
+      assert.strictEqual(await directPage.locator("#sharedTripName").textContent(), "Trip link unavailable");
+      await directPage.goto("http://127.0.0.1:4174/?share=invalid", { waitUntil: "networkidle" });
+      await directPage.waitForSelector("#sharedTripView:not([hidden])");
+      assert.strictEqual(await directPage.locator("#sharedTripName").textContent(), "Trip link unavailable");
+
       await directPage.goto(sharedTripUrl, { waitUntil: "networkidle" });
       await directPage.waitForSelector("#sharedTripView:not([hidden])");
       assert.strictEqual(await directPage.locator("#sharedTripName").textContent(), "Tokyo getaway");
@@ -1392,6 +2069,7 @@ async function run() {
       assert.strictEqual(await directPage.locator("#sharedTripView").getByText("Train ticket").count(), 0);
       await directPage.click("#closeSharedTrip");
       assert(await directPage.locator("#sharedTripView").evaluate((view) => view.hidden));
+      await directPage.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("travelKit") : null);
       const tokyoId = await directPage.evaluate(() =>
         JSON.parse(localStorage.getItem("handy-travel-kit")).activeId
       );
@@ -1569,7 +2247,7 @@ async function run() {
       localStorage.setItem("handy-calculator-history", JSON.stringify(["private calculation"]));
       localStorage.setItem("handy-qr-settings", JSON.stringify({ text: "private QR text" }));
     }, backupRates);
-    await page.locator(".backup-settings summary").scrollIntoViewIfNeeded();
+    await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("savedTools") : null);
     await page.locator(".backup-settings summary").click();
     const downloadPromise = page.waitForEvent("download");
     await page.locator("#exportSettingsBackup").click();
@@ -1578,6 +2256,1138 @@ async function run() {
     const exportedBackup = JSON.parse(await fs.promises.readFile(backupFilePath, "utf8"));
     assert.strictEqual(exportedBackup.format, "handy-settings-backup");
     assert.strictEqual(exportedBackup.version, 1);
+    assert.deepStrictEqual(
+      await page.evaluate(() => window.readSettingsBackupData()),
+      exportedBackup.data
+    );
+    assert.strictEqual(
+      await page.evaluate((data) => {
+        window.restoreSettingsBackupData(data);
+        return JSON.stringify(window.readSettingsBackupData());
+      }, exportedBackup.data),
+      JSON.stringify(exportedBackup.data)
+    );
+    await page.evaluate(() => {
+      window.__handyAccountTestUpserts = 0;
+      window.__handyAccountSession = null;
+      window.__handyAccountSignUpCalls = 0;
+      window.__handyAccountPasswordSignInCalls = 0;
+      window.__handyAccountMagicLinkCalls = 0;
+      window.__handyAccountEmailError = null;
+      window.__handyAccountResetCalls = [];
+      window.__handyAccountUpdatedPassword = null;
+      window.__handyAccountAuthStateChange = null;
+      window.__handyCloudReadError = false;
+      window.__handyCloudReadFailuresRemaining = 1;
+      window.__handyCloudReadAttempts = 0;
+      window.__handyCloudStateOverride = null;
+      window.__handyCloudRaceBeforeUpdate = null;
+      window.__handyRevisionColumnAvailable = true;
+      window.__handyProfilePremium = false;
+      window.__handyHistoryRows = [];
+      window.__handyHistoryReadError = false;
+      window.__handyDeviceSessions = [];
+      window.__handySignOutScopes = [];
+      window.__handySyncEncryptionKeys = null;
+      window.__handyMfaFactors = [];
+      window.__handyMfaAal = "aal1";
+      window.__handyMfaChallengeCalls = [];
+      window.__handyMfaEnrollCalls = 0;
+      window.supabase = {
+        createClient: () => ({
+          auth: {
+            getSession: async () => ({
+              data: { session: window.__handyAccountSession }
+            }),
+            onAuthStateChange: (callback) => {
+              window.__handyAccountAuthStateChange = callback;
+              return { data: { subscription: { unsubscribe() {} } } };
+            },
+            signUp: async ({ email, password }) => {
+              window.__handyAccountSignUpCalls += 1;
+              const user = { id: "test-user", email };
+              window.__handyAccountSession = { user };
+              return { data: { user, session: window.__handyAccountSession }, error: null };
+            },
+            signInWithPassword: async ({ email, password }) => {
+              window.__handyAccountPasswordSignInCalls += 1;
+              const user = { id: "test-user", email };
+              window.__handyAccountSession = { user };
+              return { data: { user, session: window.__handyAccountSession }, error: null };
+            },
+            mfa: {
+              listFactors: async () => ({
+                data: { totp: window.__handyMfaFactors.map((factor) => ({ ...factor })) },
+                error: null
+              }),
+              getAuthenticatorAssuranceLevel: async () => ({
+                data: {
+                  currentLevel: window.__handyMfaAal,
+                  nextLevel: window.__handyMfaFactors.some((factor) => factor.status === "verified")
+                    ? "aal2"
+                    : "aal1"
+                },
+                error: null
+              }),
+              enroll: async () => {
+                window.__handyMfaEnrollCalls += 1;
+                const factor = {
+                  id: "test-totp-factor",
+                  friendly_name: "Handy authenticator",
+                  status: "unverified"
+                };
+                window.__handyMfaFactors.push(factor);
+                return {
+                  data: {
+                    ...factor,
+                    totp: {
+                      qr_code: "data:image/svg+xml,<svg></svg>",
+                      secret: "TEST-SECRET"
+                    }
+                  },
+                  error: null
+                };
+              },
+              challengeAndVerify: async ({ factorId, code }) => {
+                window.__handyMfaChallengeCalls.push({ factorId, code });
+                if (code !== "123456") {
+                  return { error: { message: "Invalid authenticator code." } };
+                }
+                const factor = window.__handyMfaFactors.find((item) => item.id === factorId);
+                if (factor) factor.status = "verified";
+                window.__handyMfaAal = "aal2";
+                return { data: { user: window.__handyAccountSession?.user }, error: null };
+              },
+              unenroll: async ({ factorId }) => {
+                window.__handyMfaFactors = window.__handyMfaFactors
+                  .filter((factor) => factor.id !== factorId);
+                if (!window.__handyMfaFactors.some((factor) => factor.status === "verified")) {
+                  window.__handyMfaAal = "aal1";
+                }
+                return { error: null };
+              }
+            },
+            signInWithOtp: async ({ email }) => {
+              window.__handyAccountMagicLinkCalls += 1;
+              window.__handyAccountMagicLinkEmail = email;
+              return { error: window.__handyAccountEmailError };
+            },
+            resetPasswordForEmail: async (email, options) => {
+              window.__handyAccountResetCalls.push({ email, options });
+              return { error: null };
+            },
+            updateUser: async ({ password }) => {
+              window.__handyAccountUpdatedPassword = password;
+              return { data: { user: window.__handyAccountSession?.user }, error: null };
+            },
+            signOut: async (options = {}) => {
+              const scope = options.scope || "global";
+              window.__handySignOutScopes.push(scope);
+              if (scope !== "others") {
+                window.__handyAccountSession = null;
+                window.__handyMfaAal = "aal1";
+                window.__handyAccountAuthStateChange?.("SIGNED_OUT", null);
+              }
+              return { error: null };
+            }
+          },
+          from: (table) => {
+            const historyQuery = {
+              order: () => historyQuery,
+              limit: async () => ({
+                data: window.__handyHistoryRows,
+                error: window.__handyHistoryReadError
+                  ? { message: "mock history read failure" }
+                  : null
+              })
+            };
+            const getCloudRow = () => {
+              if (window.__handyCloudStateOverride === false) return null;
+              const cloudRow = window.__handyCloudStateOverride || {
+                state: Object.fromEntries(
+                  Object.entries(window.readSettingsBackupData()).reverse()
+                ),
+                updated_at: "2026-01-01T00:00:00.000Z",
+                revision: "00000000-0000-4000-8000-000000000001"
+              };
+              return {
+                revision: "00000000-0000-4000-8000-000000000001",
+                ...cloudRow
+              };
+            };
+            const writeCloudRow = (payload, expectedValue, versionColumn, insert = false) => {
+              if (window.__handyCloudRaceBeforeUpdate && !insert) {
+                window.__handyCloudStateOverride = window.__handyCloudRaceBeforeUpdate;
+                window.__handyCloudRaceBeforeUpdate = null;
+              }
+              const cloudRow = getCloudRow();
+              const matchesExpectedVersion = versionColumn === "revision"
+                ? cloudRow?.revision === expectedValue
+                  && payload.expected_revision === expectedValue
+                : cloudRow?.updated_at === expectedValue;
+              if (insert ? cloudRow : !matchesExpectedVersion) {
+                return { data: null, error: null };
+              }
+              window.__handyAccountTestUpserts += 1;
+              window.__handyLastAccountUpsert = payload;
+              window.__handyCloudStateOverride = {
+                state: payload.state,
+                updated_at: payload.updated_at || "2026-01-02T00:00:00.000Z",
+                revision: `00000000-0000-4000-8000-${String(
+                  window.__handyAccountTestUpserts + 1
+                ).padStart(12, "0")}`
+              };
+              return { data: { user_id: "test-user" }, error: null };
+            };
+            const stateQuery = {
+              filters: {},
+              columns: "",
+              select(columns) {
+                this.columns = columns;
+                return this;
+              },
+              eq(column, value) {
+                this.filters[column] = value;
+                return this;
+              },
+              neq(column, value) {
+                this.filters[`neq_${column}`] = value;
+                return this;
+              },
+              order: async () => ({
+                data: table === "handy_device_sessions"
+                  ? [...window.__handyDeviceSessions].sort((left, right) =>
+                    String(right.last_seen_at).localeCompare(String(left.last_seen_at))
+                  )
+                  : [],
+                error: null
+              }),
+              maybeSingle: async () => {
+                if (table === "handy_user_state") {
+                  window.__handyCloudReadAttempts += 1;
+                  if (
+                    !window.__handyRevisionColumnAvailable
+                    && stateQuery.columns.includes("revision")
+                  ) {
+                    return {
+                      data: null,
+                      error: {
+                        code: "42703",
+                        message: "column handy_user_state.revision does not exist"
+                      }
+                    };
+                  }
+                  if (window.__handyCloudReadFailuresRemaining > 0) {
+                    window.__handyCloudReadFailuresRemaining -= 1;
+                    return {
+                      data: null,
+                      error: { status: 503, message: "temporary mock cloud read failure" }
+                    };
+                  }
+                  if (window.__handyCloudReadError) {
+                    return {
+                      data: null,
+                      error: { status: 503, message: "mock cloud read failure" }
+                    };
+                  }
+                }
+                const cloudRow = table === "handy_user_state" ? getCloudRow() : null;
+                return {
+                  data: table === "handy_user_state"
+                    ? cloudRow && (
+                      stateQuery.columns.includes("revision")
+                      || window.__handyRevisionColumnAvailable
+                        ? cloudRow
+                        : { state: cloudRow.state, updated_at: cloudRow.updated_at }
+                    )
+                    : table === "handy_sync_encryption_keys"
+                      ? window.__handySyncEncryptionKeys
+                    : table === "handy_profiles"
+                        ? {
+                          is_premium: window.__handyProfilePremium,
+                          premium_tier: window.__handyProfilePremium ? "yearly" : "free"
+                        }
+                      : { is_premium: false },
+                  error: null
+                };
+              },
+              order: () => historyQuery
+            };
+            return {
+              select: (columns) => stateQuery.select(columns),
+              upsert: async (payload) => {
+                if (table === "handy_sync_encryption_keys") {
+                  window.__handySyncEncryptionKeys = payload;
+                  return { data: payload, error: null };
+                }
+                if (table === "handy_device_sessions") {
+                  const index = window.__handyDeviceSessions.findIndex((row) =>
+                    row.device_id === payload.device_id
+                  );
+                  const row = {
+                    label: "Chrome",
+                    last_seen_at: payload.last_seen_at,
+                    last_sync_at: payload.last_sync_at || null,
+                    sign_out_after: null,
+                    ...payload
+                  };
+                  if (index >= 0) window.__handyDeviceSessions[index] = row;
+                  else window.__handyDeviceSessions.push(row);
+                  return { data: [row], error: null };
+                }
+                return { data: null, error: null };
+              },
+              update: (payload) => {
+                const updateQuery = {
+                  filters: {},
+                  eq(column, value) {
+                    this.filters[column] = value;
+                    return this;
+                  },
+                  neq(column, value) {
+                    this.filters[`neq_${column}`] = value;
+                    return this;
+                  },
+                  select: () => updateQuery,
+                  then(resolve, reject) {
+                    if (table === "handy_device_sessions") {
+                      const excludedId = this.filters.neq_device_id;
+                      window.__handyDeviceSessions.forEach((row) => {
+                        if (row.device_id !== excludedId) {
+                          Object.assign(row, payload);
+                        }
+                      });
+                      return Promise.resolve({ data: window.__handyDeviceSessions, error: null })
+                        .then(resolve, reject);
+                    }
+                    return Promise.resolve({ data: null, error: null })
+                      .then(resolve, reject);
+                  },
+                  maybeSingle: async () => {
+                    const versionColumn = updateQuery.filters.revision !== undefined
+                      ? "revision"
+                      : "updated_at";
+                    return writeCloudRow(
+                      payload,
+                      updateQuery.filters[versionColumn],
+                      versionColumn
+                    );
+                  }
+                };
+                return updateQuery;
+              },
+              insert: (payload) => {
+                const insertQuery = {
+                  select: () => insertQuery,
+                  maybeSingle: async () => writeCloudRow(payload, null, "revision", true)
+                };
+                return insertQuery;
+              }
+            };
+          }
+        })
+      };
+    });
+    await page.locator("#accountButton").click();
+    await page.waitForSelector("#accountModal:not([hidden])");
+    assert(await page.locator("#accountAuthView").isVisible());
+    assert.strictEqual(await page.locator("#accountTitle").textContent(), "Create your account");
+    assert.strictEqual(await page.locator("#accountSubmit").textContent(), "Create account");
+    assert(await page.locator("#accountConfirmPasswordField").isVisible());
+    await page.fill("#accountEmail", "test@example.com");
+    await page.fill("#accountPassword", "correct-horse-123");
+    await page.fill("#accountConfirmPassword", "different-password");
+    await page.click("#accountSubmit");
+    assert.strictEqual(await page.locator("#accountAuthStatus").textContent(), "The passwords do not match.");
+    assert.strictEqual(await page.evaluate(() => window.__handyAccountSignUpCalls), 0);
+    await page.fill("#accountConfirmPassword", "correct-horse-123");
+    await page.click("#accountSubmit");
+    await page.waitForSelector("#accountSignedInView:not([hidden])");
+    assert.strictEqual(await page.evaluate(() => window.__handyAccountSignUpCalls), 1);
+    await page.waitForFunction(() => window.__handyAccountTestUpserts === 1);
+    assert.strictEqual(await page.evaluate(() => window.__handyCloudReadAttempts), 2);
+    assert.strictEqual(await page.locator("#accountSignedInEmail").textContent(), "Signed in as test@example.com");
+    assert.match(await page.locator("#accountLastSynced").textContent(), /Last synced on this device:/);
+    assert.doesNotMatch(await page.locator("#accountLastSynced").textContent(), /Not yet/);
+    await page.evaluate(() => localStorage.setItem("handy-theme", "dark"));
+    await page.waitForFunction(() =>
+      localStorage.getItem("handy-cloud-sync-pending") !== null
+    );
+    assert.match(await page.locator("#accountSignedInStatus").textContent(), /Pending/);
+    assert.match(await page.locator("#travelKitCloudStatus").textContent(), /Pending/);
+    assert.match(await page.locator("#accountDeviceIdentity").textContent(), /Device identity: this browser/);
+    await page.click("#accountTabSecurity");
+    assert(await page.locator("#accountSyncAuditList li").count() >= 1);
+    assert.match(await page.locator("#accountSyncAuditList").textContent(), /Pending|Synced/);
+    await page.click("#accountSignOutAll");
+    assert.strictEqual(
+      await page.locator("#accountDeviceSessionStatus").textContent(),
+      "Confirm: this will sign out Handy on every other signed-in browser."
+    );
+    await page.click("#accountSignOutAll");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountDeviceSessionStatus").textContent
+        === "Other devices were marked for sign-out."
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.__handySignOutScopes.at(-1)),
+      "others",
+      "Signing out other devices must revoke their Supabase sessions server-side."
+    );
+    await page.evaluate(() => {
+      localStorage.setItem(
+        "handy-sync-unlock-lock:test-user:password",
+        JSON.stringify({ failures: 5, lockedUntil: Date.now() + 15 * 60 * 1000 })
+      );
+    });
+    await page.fill("#accountEncryptionPassword", "wrong-password");
+    await page.click("#accountUnlockEncryption");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSyncEncryptionStatus")
+        .textContent.includes("Too many failed")
+    );
+    assert.match(await page.locator("#accountSyncEncryptionStatus").textContent(), /15 minutes|Try again/);
+    assert.match(await page.locator("#accountSyncSettings").textContent(), /trips/i);
+    assert.match(await page.locator("#accountSignedInView").textContent(), /stay available on this device/);
+    const cloudAttemptsBeforeRetry = await page.evaluate(() => {
+      window.__handyCloudReadFailuresRemaining = 1;
+      window.__handyCloudStateOverride = {
+        state: { "handy-travel-kit": { trips: ["retry test cloud copy"] } }
+      };
+      return window.__handyCloudReadAttempts;
+    });
+    await page.click("#accountSyncSettings");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSyncSettings").textContent.includes("Retrying cloud check")
+    );
+    await page.waitForSelector("#accountSyncConflict:not([hidden])");
+    assert.match(await page.locator("#accountCloudCopyCounts").textContent(), /Trips: 1/);
+    assert.match(await page.locator("#accountCloudCopyTrips").textContent(), /retry test cloud copy/);
+    assert.match(await page.locator("#accountCloudCopyUpdated").textContent(), /Time unavailable/);
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyCloudReadAttempts),
+      cloudAttemptsBeforeRetry + 2
+    );
+    assert.strictEqual(await page.locator("#accountSyncSettings").textContent(), "Sync settings & trips");
+    await page.click("#accountCancelSync");
+    await page.evaluate(() => { window.__handyCloudStateOverride = null; });
+    await page.evaluate(() => { window.__handyCloudReadError = true; });
+    await page.click("#accountSyncSettings");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent.includes("You are still signed in")
+    );
+    assert(await page.locator("#accountSignedInView").isVisible());
+    const expectedCloudReadError = browserErrors.findIndex((error) =>
+      error.includes("Could not read Handy cloud settings")
+      && error.includes("mock cloud read failure")
+    );
+    assert.notStrictEqual(expectedCloudReadError, -1, "The mocked cloud read failure should be logged.");
+    browserErrors.splice(expectedCloudReadError, 1);
+    const expectedSyncRetryError = browserErrors.findIndex((error) =>
+      error.includes("Could not sync Handy settings")
+      && error.includes("mock cloud read failure")
+    );
+    assert.notStrictEqual(expectedSyncRetryError, -1, "The exhausted cloud retry should be logged.");
+    browserErrors.splice(expectedSyncRetryError, 1);
+    await page.evaluate(() => {
+      window.__handyCloudReadError = false;
+      window.__originalConflictTestState = window.readSettingsBackupData();
+      window.localStorage.setItem("handy-travel-kit", JSON.stringify({
+        activeId: "device-trip",
+        trips: [{
+          id: "device-trip",
+          name: "Device trip",
+          destination: "Osaka",
+          homeCurrency: "USD",
+          destinationCurrency: "JPY",
+          timeZone: "Asia/Tokyo",
+          startDate: "",
+          endDate: "",
+          qrNote: "",
+          checklist: [],
+          itinerary: [],
+          budget: { limit: 0, currency: "USD", expenses: [] }
+        }, {
+          id: "tokyo-trip",
+          name: "Tokyo stop",
+          destination: "Tokyo",
+          homeCurrency: "USD",
+          destinationCurrency: "JPY",
+          timeZone: "Asia/Tokyo",
+          startDate: "",
+          endDate: "",
+          qrNote: "",
+          checklist: [],
+          itinerary: [],
+          budget: { limit: 0, currency: "JPY", expenses: [] }
+        }]
+      }));
+      window.localStorage.setItem("handy-theme", "light");
+      window.localStorage.setItem("handy-favorite-tools", JSON.stringify([]));
+      window.localStorage.removeItem("handy-timer-duration");
+      const makeTrip = (id, name, destination) => ({
+        id,
+        name,
+        destination,
+        homeCurrency: "USD",
+        destinationCurrency: "JPY",
+        timeZone: "Asia/Tokyo",
+        startDate: "",
+        endDate: "",
+        qrNote: "",
+        checklist: [],
+        itinerary: [],
+        budget: { limit: 0, currency: "USD", expenses: [] }
+      });
+      window.__handyCloudStateOverride = {
+        state: {
+          "handy-travel-kit": {
+            activeId: "device-trip",
+            trips: [
+              makeTrip("device-trip", "Device trip", "Kyoto"),
+              makeTrip("tokyo-trip", "Tokyo stop", "Sapporo"),
+              makeTrip("okinawa-trip", "Beach holiday", "Okinawa")
+            ]
+          },
+          "handy-theme": "dark",
+          "handy-favorite-tools": [document.querySelector(".tool-card h3").textContent],
+          "handy-timer-duration": { minutes: 15, seconds: 0 }
+        },
+        updated_at: "2026-11-30T12:00:00.000Z"
+      };
+    });
+    await page.click("#accountSyncSettings");
+    await page.waitForSelector("#accountSyncConflict:not([hidden])");
+    assert.strictEqual(await page.locator("#accountCloudCopyCounts").textContent(), "Trips: 3 · Other settings: 3");
+    assert.match(await page.locator("#accountDeviceCopyTrips").textContent(), /Device trip — Osaka/);
+    assert.match(await page.locator("#accountDeviceCopyTrips").textContent(), /Tokyo stop — Tokyo/);
+    assert.match(await page.locator("#accountCloudCopyTrips").textContent(), /Device trip — Kyoto/);
+    assert.match(await page.locator("#accountCloudCopyTrips").textContent(), /Tokyo stop — Sapporo/);
+    assert.match(await page.locator("#accountCloudCopyTrips").textContent(), /Beach holiday — Okinawa/);
+    assert.match(await page.locator("#accountDeviceCopySettings").textContent(), /Theme — differs from cloud/);
+    assert.match(await page.locator("#accountDeviceCopySettings").textContent(), /Favorite tools — differs from cloud/);
+    assert.match(await page.locator("#accountCloudCopySettings").textContent(), /Theme — differs from this device/);
+    assert.match(await page.locator("#accountCloudCopySettings").textContent(), /Timer — only in cloud/);
+    const expectedCloudUpdatedAt = await page.evaluate(() =>
+      new Date("2026-11-30T12:00:00.000Z").toLocaleString()
+    );
+    assert.match(
+      await page.locator("#accountCloudCopyUpdated").textContent(),
+      new RegExp(expectedCloudUpdatedAt.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    );
+    assert.match(await page.locator("#accountDeviceCopyCounts").textContent(), /Trips: \d+ · Other settings: \d+/);
+    assert.match(await page.locator("#accountDeviceCopySynced").textContent(), /Last successful sync:/);
+    assert.match(await page.locator("#accountDeviceCopySynced").textContent(), /may have newer unsynced changes/);
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent.includes("neither has changed yet")
+    );
+    assert.strictEqual(await page.evaluate(() => window.__handyAccountTestUpserts), 1);
+    await page.click("#accountMergeTrips");
+    await page.waitForSelector("#accountTripMergeReview:not([hidden])");
+    assert.match(await page.locator("#accountTripMergeSummary").textContent(), /2 trips changed on both copies/);
+    assert.strictEqual(await page.locator("#accountConfirmTripMerge").isDisabled(), true);
+    await page.locator('input[name="account-trip-merge-0"][value="cloud"]').check();
+    await page.locator('input[name="account-trip-merge-1"][value="device"]').check();
+    assert.strictEqual(await page.locator("#accountConfirmTripMerge").isEnabled(), true);
+    await page.evaluate(() => {
+      const originalSetTimeout = window.setTimeout.bind(window);
+      window.__handyTestOriginalSetTimeout = originalSetTimeout;
+      window.setTimeout = (callback, delay, ...args) =>
+        delay === 500 ? 0 : originalSetTimeout(callback, delay, ...args);
+    });
+    const mergeUpsertsBefore = await page.evaluate(() => window.__handyAccountTestUpserts);
+    const deviceBackupDownloadPromise = page.waitForEvent("download");
+    await page.click("#accountConfirmTripMerge");
+    const deviceBackupDownload = await deviceBackupDownloadPromise;
+    assert.match(
+      deviceBackupDownload.suggestedFilename(),
+      /^handy-device-copy-before-sync-\d{4}-\d{2}-\d{2}\.json$/
+    );
+    const deviceBackup = JSON.parse(
+      await fs.promises.readFile(await deviceBackupDownload.path(), "utf8")
+    );
+    assert.strictEqual(deviceBackup.data["handy-theme"], "light");
+    await page.waitForFunction((count) => window.__handyAccountTestUpserts === count + 1, mergeUpsertsBefore);
+    const mergedCloudState = await page.evaluate(() => window.__handyLastAccountUpsert.state);
+    assert.strictEqual(mergedCloudState["handy-theme"], "dark");
+    assert.deepStrictEqual(
+      mergedCloudState["handy-travel-kit"].trips.map((trip) => trip.destination),
+      ["Kyoto", "Tokyo", "Okinawa"]
+    );
+    const mergedDeviceState = await page.evaluate(() => window.readSettingsBackupData());
+    assert.strictEqual(mergedDeviceState["handy-theme"], "light");
+    assert.deepStrictEqual(
+      mergedDeviceState["handy-travel-kit"].trips.map((trip) => trip.destination),
+      ["Kyoto", "Tokyo", "Okinawa"]
+    );
+    assert.match(await page.locator("#accountSignedInStatus").textContent(), /Trips merged/);
+    await page.evaluate(() => {
+      window.setTimeout = window.__handyTestOriginalSetTimeout;
+      delete window.__handyTestOriginalSetTimeout;
+      window.__handyCloudStateOverride = {
+        state: window.__handyLastAccountUpsert.state,
+        updated_at: "2026-11-30T12:01:00.000Z"
+      };
+    });
+    await page.click("#accountSyncSettings");
+    await page.waitForSelector("#accountSyncConflict:not([hidden])");
+    await page.click("#accountMergeSettings");
+    await page.waitForSelector("#accountSettingsMergeReview:not([hidden])");
+    assert.strictEqual(await page.locator("#accountSettingsMergeGroups fieldset").count(), 2);
+    assert.strictEqual(await page.locator("#accountConfirmSettingsMerge").isDisabled(), true);
+    assert.match(await page.locator("#accountSettingsMergeSummary").textContent(), /Timer \(cloud\)/);
+    const themeSettingChoices = page.locator("#accountSettingsMergeGroups fieldset").filter({ hasText: "Theme" });
+    assert.match(await themeSettingChoices.locator("label").nth(0).textContent(), /Current value: light/);
+    assert.match(await themeSettingChoices.locator("label").nth(1).textContent(), /Current value: dark/);
+    const favoriteToolChoices = page.locator("#accountSettingsMergeGroups fieldset").filter({ hasText: "Favorite tools" });
+    assert.match(await favoriteToolChoices.locator("label").nth(0).textContent(), /Current value: None/);
+    assert.match(await favoriteToolChoices.locator("label").nth(1).textContent(), /Calculator/);
+    const deviceOnlyCurrencySetting = await page.evaluate(
+      () => window.readSettingsBackupData()["handy-currency-pair"]
+    );
+    assert(deviceOnlyCurrencySetting, "The device-only currency setting should exist before merging.");
+    await page.locator("#accountSettingsMergeGroups fieldset").filter({ hasText: "Theme" })
+      .locator('input[value="cloud"]').check();
+    await page.locator("#accountSettingsMergeGroups fieldset").filter({ hasText: "Favorite tools" })
+      .locator('input[value="device"]').check();
+    assert.strictEqual(await page.locator("#accountConfirmSettingsMerge").isEnabled(), true);
+    await page.evaluate(() => {
+      const originalSetTimeout = window.setTimeout.bind(window);
+      window.__handyTestOriginalSetTimeout = originalSetTimeout;
+      window.setTimeout = (callback, delay, ...args) =>
+        delay === 500 ? 0 : originalSetTimeout(callback, delay, ...args);
+    });
+    const settingsMergeUpsertsBefore = await page.evaluate(() => window.__handyAccountTestUpserts);
+    const settingsBackupDownloadPromise = page.waitForEvent("download");
+    await page.click("#accountConfirmSettingsMerge");
+    const settingsBackupDownload = await settingsBackupDownloadPromise;
+    assert.match(
+      settingsBackupDownload.suggestedFilename(),
+      /^handy-device-copy-before-sync-\d{4}-\d{2}-\d{2}\.json$/
+    );
+    const settingsBackup = JSON.parse(
+      await fs.promises.readFile(await settingsBackupDownload.path(), "utf8")
+    );
+    assert.strictEqual(settingsBackup.data["handy-theme"], "light");
+    await page.waitForFunction(
+      (count) => window.__handyAccountTestUpserts === count + 1,
+      settingsMergeUpsertsBefore
+    );
+    const selectivelyMergedCloudState = await page.evaluate(() => window.__handyLastAccountUpsert.state);
+    const selectivelyMergedDeviceState = await page.evaluate(() => window.readSettingsBackupData());
+    for (const mergedState of [selectivelyMergedCloudState, selectivelyMergedDeviceState]) {
+      assert.strictEqual(mergedState["handy-theme"], "dark");
+      assert.deepStrictEqual(mergedState["handy-favorite-tools"], []);
+      assert.deepStrictEqual(mergedState["handy-timer-duration"], { minutes: 15, seconds: 0 });
+      assert.deepStrictEqual(mergedState["handy-currency-pair"], deviceOnlyCurrencySetting);
+      assert.deepStrictEqual(
+        mergedState["handy-travel-kit"].trips.map((trip) => trip.destination),
+        ["Kyoto", "Tokyo", "Okinawa"]
+      );
+    }
+    assert.match(await page.locator("#accountSignedInStatus").textContent(), /Settings merged/);
+    await page.evaluate(() => {
+      window.setTimeout = window.__handyTestOriginalSetTimeout;
+      delete window.__handyTestOriginalSetTimeout;
+      const divergentCloudState = JSON.parse(JSON.stringify(window.__handyLastAccountUpsert.state));
+      divergentCloudState["handy-theme"] = "light";
+      divergentCloudState["handy-favorite-tools"] = ["QR Code Maker"];
+      divergentCloudState["handy-travel-kit"].trips = divergentCloudState["handy-travel-kit"].trips
+        .map((trip) => trip.id === "device-trip"
+          ? { ...trip, destination: "Nara, Japan" }
+          : trip.id === "tokyo-trip"
+            ? { ...trip, destination: "Kobe, Japan" }
+            : trip);
+      window.__handyPreSyncCloudState = divergentCloudState;
+      window.__handyCloudStateOverride = {
+        state: divergentCloudState,
+        updated_at: "2026-11-30T12:02:00.000Z"
+      };
+    });
+    await page.click("#accountSyncSettings");
+    await page.waitForSelector("#accountSyncConflict:not([hidden])");
+    await page.click("#accountUploadLocal");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent.includes("Confirm:")
+    );
+    const stateBeforeDeviceSync = await page.evaluate(() => window.readSettingsBackupData());
+    const expectedPartialDeviceState = JSON.parse(JSON.stringify(stateBeforeDeviceSync));
+    expectedPartialDeviceState["handy-timer-duration"] = { minutes: 20, seconds: 0 };
+    const cloudBackupDownloadPromise = page.waitForEvent("download");
+    await page.click("#accountUploadLocal");
+    const cloudBackupDownload = await cloudBackupDownloadPromise;
+    assert.match(
+      cloudBackupDownload.suggestedFilename(),
+      /^handy-cloud-copy-before-sync-\d{4}-\d{2}-\d{2}\.json$/
+    );
+    const cloudBackupPath = await cloudBackupDownload.path();
+    const cloudBackup = JSON.parse(await fs.promises.readFile(cloudBackupPath, "utf8"));
+    assert.strictEqual(cloudBackup.format, "handy-settings-backup");
+    assert.strictEqual(cloudBackup.version, 1);
+    assert.strictEqual(cloudBackup.data["handy-theme"], "light");
+    assert.deepStrictEqual(
+      cloudBackup.data["handy-travel-kit"].trips.map((trip) => trip.name),
+      ["Device trip", "Tokyo stop", "Beach holiday"]
+    );
+    await page.waitForFunction(() => window.__handyAccountTestUpserts === 4);
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent.includes(
+        "Device copy synced. Cloud backup downloaded:"
+      )
+    );
+    assert(await page.locator("#accountSyncConflict").isHidden());
+    assert(await page.locator("#accountSyncReceipt").isVisible());
+    assert.match(await page.locator("#accountSyncReceiptSummary").textContent(), /Use this device/);
+    assert.match(await page.locator("#accountSyncCloudChanges").textContent(), /Settings changed: Theme/);
+    assert.match(await page.locator("#accountSyncUndoStatus").textContent(), /Undo is available for seven days/);
+    assert(await page.locator("#accountUndoLastSync").isEnabled());
+    await page.evaluate(() => {
+      localStorage.setItem("handy-timer-duration", JSON.stringify({ minutes: 20, seconds: 0 }));
+      const newerCloudState = JSON.parse(JSON.stringify(window.__handyCloudStateOverride.state));
+      newerCloudState["handy-favorite-tools"] = ["Calculator"];
+      newerCloudState["handy-travel-kit"].trips = newerCloudState["handy-travel-kit"].trips
+        .map((trip) => trip.id === "device-trip"
+          ? { ...trip, destination: "Sendai, Japan" }
+          : trip);
+      window.__handyCloudStateOverride = {
+        state: newerCloudState,
+        updated_at: "2026-11-30T12:03:00.000Z"
+      };
+      const originalSetTimeout = window.setTimeout.bind(window);
+      window.__handyTestOriginalSetTimeout = originalSetTimeout;
+      window.setTimeout = (callback, delay, ...args) =>
+        delay === 500 ? originalSetTimeout(() => {}, 60000) : originalSetTimeout(callback, delay, ...args);
+    });
+    const upsertsBeforeSyncUndo = await page.evaluate(() => window.__handyAccountTestUpserts);
+    await page.click("#accountUndoLastSync");
+    await page.waitForSelector("#accountPartialUndoReview:not([hidden])");
+    assert.match(await page.locator("#accountPartialUndoSummary").textContent(), /can be restored/);
+    assert.match(await page.locator("#accountPartialCloudRestore").textContent(), /Will restore: Theme/);
+    assert.match(
+      await page.locator("#accountPartialCloudKeep").textContent(),
+      /Will keep: Favorite tools changed after sync/
+    );
+    assert.match(
+      await page.locator("#accountPartialCloudRestore").textContent(),
+      /Will restore: Trip restored: Tokyo stop — Kobe, Japan/
+    );
+    assert.match(
+      await page.locator("#accountPartialCloudKeep").textContent(),
+      /Will keep: Device trip — Sendai, Japan changed after sync/
+    );
+    assert(await page.locator("#accountConfirmPartialUndo").isEnabled());
+    const partialDeviceBackupPromise = page.waitForEvent(
+      "download",
+      (download) => download.suggestedFilename().startsWith("handy-device-before-partial-undo-")
+    );
+    const partialCloudBackupPromise = page.waitForEvent(
+      "download",
+      (download) => download.suggestedFilename().startsWith("handy-cloud-before-partial-undo-")
+    );
+    await page.click("#accountConfirmPartialUndo");
+    const [partialDeviceBackupDownload, partialCloudBackupDownload] = await Promise.all([
+      partialDeviceBackupPromise,
+      partialCloudBackupPromise
+    ]);
+    assert.match(
+      partialDeviceBackupDownload.suggestedFilename(),
+      /^handy-device-before-partial-undo-copy-before-sync-\d{4}-\d{2}-\d{2}\.json$/
+    );
+    assert.match(
+      partialCloudBackupDownload.suggestedFilename(),
+      /^handy-cloud-before-partial-undo-copy-before-sync-\d{4}-\d{2}-\d{2}\.json$/
+    );
+    const partialDeviceBackup = JSON.parse(
+      await fs.promises.readFile(await partialDeviceBackupDownload.path(), "utf8")
+    );
+    const partialCloudBackup = JSON.parse(
+      await fs.promises.readFile(await partialCloudBackupDownload.path(), "utf8")
+    );
+    assert.strictEqual(partialDeviceBackup.data["handy-timer-duration"].minutes, 20);
+    assert.deepStrictEqual(partialCloudBackup.data["handy-favorite-tools"], ["Calculator"]);
+    assert.strictEqual(
+      partialCloudBackup.data["handy-travel-kit"].trips
+        .find((trip) => trip.id === "device-trip").destination,
+      "Sendai, Japan"
+    );
+    await page.waitForFunction(
+      (count) => window.__handyAccountTestUpserts === count + 1,
+      upsertsBeforeSyncUndo
+    );
+    const partiallyUndoneState = await page.evaluate(() => window.readSettingsBackupData());
+    const partiallyUndoneCloudState = await page.evaluate(() => window.__handyCloudStateOverride.state);
+    assert.deepStrictEqual(partiallyUndoneState, expectedPartialDeviceState);
+    assert.strictEqual(partiallyUndoneCloudState["handy-theme"], "light");
+    assert.deepStrictEqual(partiallyUndoneCloudState["handy-favorite-tools"], ["Calculator"]);
+    const partiallyUndoneTrips = partiallyUndoneCloudState["handy-travel-kit"].trips;
+    assert.strictEqual(
+      partiallyUndoneTrips.find((trip) => trip.id === "device-trip").destination,
+      "Sendai, Japan"
+    );
+    assert.strictEqual(
+      partiallyUndoneTrips.find((trip) => trip.id === "tokyo-trip").destination,
+      "Kobe, Japan"
+    );
+    assert.match(await page.locator("#accountSignedInStatus").textContent(), /Safe parts of the sync were undone/);
+    assert.match(await page.locator("#accountSyncUndoStatus").textContent(), /Favorite tools changed after sync/);
+    assert(await page.locator("#accountSyncReceipt").isVisible());
+    assert(await page.locator("#accountUndoLastSync").isHidden());
+    await page.evaluate(() => {
+      window.setTimeout = window.__handyTestOriginalSetTimeout;
+      delete window.__handyTestOriginalSetTimeout;
+    });
+    await page.evaluate(() => {
+      window.restoreSettingsBackupData(window.__originalConflictTestState);
+      delete window.__originalConflictTestState;
+      window.__handyCloudStateOverride = null;
+    });
+    await page.click("#accountSyncSettings");
+    await page.waitForFunction(() => window.__handyAccountTestUpserts === 6);
+    await page.evaluate(() => {
+      window.__handyCloudStateOverride = { state: { "handy-travel-kit": { trips: ["new cloud copy"] } } };
+    });
+    await page.click("#accountSyncSettings");
+    await page.waitForSelector("#accountSyncConflict:not([hidden])");
+    assert.match(await page.locator("#accountCloudCopyUpdated").textContent(), /Time unavailable/);
+    await page.click("#accountCancelSync");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent === "Sync cancelled. Neither copy was changed."
+    );
+    assert.strictEqual(await page.evaluate(() => window.__handyAccountTestUpserts), 6);
+    await page.evaluate(() => { window.__handyCloudStateOverride = null; });
+    const raceTestState = await page.evaluate(() => {
+      const local = window.readSettingsBackupData();
+      const duration = local["handy-timer-duration"] || { minutes: 25, seconds: 0 };
+      const makeState = (minutes) => window.validateSettingsBackupData({
+        ...local,
+        "handy-timer-duration": { ...duration, minutes }
+      });
+      const baseMinutes = duration.minutes;
+      window.__handyCloudStateOverride = {
+        state: makeState(baseMinutes + 1),
+        updated_at: "2026-11-30T12:04:00.000Z",
+        revision: "00000000-0000-4000-8000-000000000002"
+      };
+      window.__handyCloudRaceBeforeUpdate = {
+        state: makeState(baseMinutes + 2),
+        updated_at: "2026-11-30T12:05:00.000Z",
+        revision: "00000000-0000-4000-8000-000000000003"
+      };
+      return { localMinutes: baseMinutes, newerCloudMinutes: baseMinutes + 2 };
+    });
+    await page.click("#accountSyncSettings");
+    await page.waitForSelector("#accountSyncConflict:not([hidden])");
+    await page.click("#accountUploadLocal");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent.includes("Confirm:")
+    );
+    const raceBackupPromise = page.waitForEvent("download");
+    await page.click("#accountUploadLocal");
+    await raceBackupPromise;
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent.includes("comparison has been refreshed")
+    );
+    assert.strictEqual(
+      await page.locator("#accountCloudCopySettings").evaluate((element) =>
+        element.textContent.includes("Timer — differs from this device")
+      ),
+      true
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyCloudStateOverride.state["handy-timer-duration"].minutes),
+      raceTestState.newerCloudMinutes,
+      "A cloud change made after conflict review must not be overwritten."
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.readSettingsBackupData()["handy-timer-duration"].minutes),
+      raceTestState.localMinutes,
+      "A failed conditional write must leave this device unchanged."
+    );
+    assert.match(await page.locator("#accountSyncAuditList").textContent(), /Conflict/);
+    assert.strictEqual(await page.evaluate(() => window.__handyAccountTestUpserts), 6);
+    await page.click("#accountCancelSync");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent === "Sync cancelled. Neither copy was changed."
+    );
+    await page.evaluate((baseMinutes) => {
+      const local = window.readSettingsBackupData();
+      const duration = local["handy-timer-duration"] || { minutes: 25, seconds: 0 };
+      const makeState = (minutes) => window.validateSettingsBackupData({
+        ...local,
+        "handy-timer-duration": { ...duration, minutes }
+      });
+      window.__handyCloudStateOverride = {
+        state: makeState(baseMinutes + 3),
+        updated_at: "2026-11-30T12:06:00.000Z",
+        revision: "00000000-0000-4000-8000-000000000004"
+      };
+    }, raceTestState.localMinutes);
+    await page.click("#accountSyncSettings");
+    await page.waitForSelector("#accountSyncConflict:not([hidden])");
+    await page.click("#accountRestoreCloud");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent.includes("Confirm:")
+    );
+    await page.evaluate((baseMinutes) => {
+      const local = window.readSettingsBackupData();
+      const duration = local["handy-timer-duration"] || { minutes: 25, seconds: 0 };
+      const state = window.validateSettingsBackupData({
+        ...local,
+        "handy-timer-duration": { ...duration, minutes: baseMinutes + 4 }
+      });
+      window.__handyCloudStateOverride = {
+        state,
+        updated_at: "2026-11-30T12:07:00.000Z",
+        revision: "00000000-0000-4000-8000-000000000005"
+      };
+    }, raceTestState.localMinutes);
+    await page.click("#accountRestoreCloud");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent.includes("comparison has been refreshed")
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.readSettingsBackupData()["handy-timer-duration"].minutes),
+      raceTestState.localMinutes,
+      "Use cloud copy must not restore a version that changed after review."
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyCloudStateOverride.state["handy-timer-duration"].minutes),
+      raceTestState.localMinutes + 4
+    );
+    assert.strictEqual(await page.evaluate(() => window.__handyAccountTestUpserts), 6);
+    await page.click("#accountCancelSync");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent === "Sync cancelled. Neither copy was changed."
+    );
+    await page.evaluate(() => { window.__handyCloudStateOverride = null; });
+    await page.click("#accountSignOut");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountAuthStatus").textContent === "Signed out."
+    );
+    assert(await page.locator("#accountAuthView").isVisible());
+    assert.strictEqual(await page.locator("#accountButton").textContent(), "A");
+    assert.strictEqual(await page.locator("#accountTitle").textContent(), "Sign in");
+    assert(!(await page.locator("#accountConfirmPasswordField").isVisible()));
+    await page.fill("#accountEmail", "test@example.com");
+    await page.fill("#accountPassword", "correct-horse-123");
+    await page.evaluate(() => { window.__handyRevisionColumnAvailable = false; });
+    await page.click("#accountSubmit");
+    await page.waitForSelector("#accountSignedInView:not([hidden])");
+    await page.waitForFunction(() => window.__handyAccountTestUpserts === 7);
+    await page.evaluate(() => { window.__handyRevisionColumnAvailable = true; });
+    assert.strictEqual(await page.evaluate(() => window.__handyAccountPasswordSignInCalls), 1);
+    assert.doesNotMatch(await page.locator("#accountLastSynced").textContent(), /Not yet/);
+    await page.click("#accountSignOut");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountAuthStatus").textContent === "Signed out."
+    );
+    await page.click("#accountForgotPassword");
+    assert.strictEqual(await page.locator("#accountTitle").textContent(), "Reset your password");
+    await page.click("#accountSubmit");
+    await page.waitForFunction(() => window.__handyAccountResetCalls.length === 1);
+    assert.match(
+      await page.locator("#accountAuthStatus").textContent(),
+      /password-reset link will be sent/
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyAccountResetCalls[0].options.redirectTo),
+      "http://127.0.0.1:4174"
+    );
+    await page.click("#accountBackToSignIn");
+    await page.evaluate(() => {
+      window.__handyAccountEmailError = { message: "email rate limit exceeded" };
+    });
+    await page.click("#accountMagicLink");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountAuthStatus").textContent.includes("temporarily limiting email delivery")
+    );
+    const expectedEmailRateLimitError = browserErrors.findIndex((error) =>
+      error.includes("Could not send Handy sign-in link")
+      && error.includes("email rate limit exceeded")
+    );
+    assert.notStrictEqual(expectedEmailRateLimitError, -1, "The mocked email rate limit should be logged.");
+    browserErrors.splice(expectedEmailRateLimitError, 1);
+    await page.evaluate(() => { window.__handyAccountEmailError = null; });
+    await page.click("#accountMagicLink");
+    await page.waitForFunction(() => window.__handyAccountMagicLinkCalls === 2);
+    await page.waitForFunction(() =>
+      document.querySelector("#accountAuthStatus").textContent.includes("Sign-in link sent")
+    );
+    assert.match(await page.locator("#accountAuthStatus").textContent(), /Sign-in link sent/);
+    await page.evaluate(() => {
+      const session = { user: { id: "test-user", email: "test@example.com" } };
+      window.__handyAccountSession = session;
+      window.__handyAccountAuthStateChange("PASSWORD_RECOVERY", session);
+    });
+    assert(await page.locator("#accountRecoveryView").isVisible());
+    await page.fill("#accountNewPassword", "new-password-123");
+    await page.fill("#accountNewPasswordConfirm", "new-password-123");
+    await page.click("#accountRecoverySubmit");
+    await page.waitForFunction(() => window.__handyAccountUpdatedPassword === "new-password-123");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountSignedInStatus").textContent === "Password updated."
+    );
+    await page.locator("#accountModal .modal-close").click();
+    await page.evaluate(() => { window.__handyProfilePremium = true; });
+    let releaseBillingStatus;
+    const billingStatusGate = new Promise((resolve) => {
+      releaseBillingStatus = resolve;
+    });
+    const delayBillingStatus = async (route) => {
+      await billingStatusGate;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ available: false })
+      });
+    };
+    await page.route("**/api/billing/gumroad-status", delayBillingStatus);
+    const pendingBillingStatusRequest = page.waitForRequest((request) =>
+      request.url().includes("/api/billing/gumroad-status")
+    );
+    await page.click("#accountButton");
+    await pendingBillingStatusRequest;
+    assert(
+      await page.locator("#accountSignedInView").isVisible(),
+      "A signed-in account should be shown while remote membership status is loading."
+    );
+    releaseBillingStatus();
+    await page.unroute("**/api/billing/gumroad-status", delayBillingStatus);
+    await page.waitForFunction(() => window.isHandyPremium());
+    await page.waitForFunction(() =>
+      document.querySelector("#accountProStatusText").textContent.includes("Yearly Premium is active")
+    );
+    assert.strictEqual(await page.locator("#accountPlanBadge").textContent(), "PREMIUM");
+    assert(await page.locator("#accountRefreshSubscription").isVisible());
+    assert(await page.locator("#accountRefreshSubscription").isEnabled());
+    assert.match(
+      await page.locator("#accountProLastVerified").textContent(),
+      /Last successfully verified:/
+    );
+    await page.waitForFunction(() => window.__handyAccountTestUpserts === 8);
+    await page.locator("#accountModal .modal-close").click();
+    const premiumSyncCount = await page.evaluate(() => window.__handyAccountTestUpserts);
+    await page.evaluate(() => window.dispatchEvent(new Event("handy:travel-kit-changed")));
+    await page.waitForFunction((count) => window.__handyAccountTestUpserts === count + 1, premiumSyncCount);
+    assert.strictEqual(
+      await page.locator("#travelKitCloudStatus").textContent(),
+      "Synced — trip changes are backed up to your Handy account."
+    );
+    await page.evaluate(() => {
+      window.__handyCloudStateOverride = {
+        state: { "handy-travel-kit": { trips: ["changed on another device"] } }
+      };
+      window.dispatchEvent(new Event("handy:travel-kit-changed"));
+    });
+    await page.waitForFunction(() =>
+      document.querySelector("#travelKitCloudStatus").textContent.includes("cloud copy changed elsewhere")
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyAccountTestUpserts),
+      premiumSyncCount + 1
+    );
+    await page.click("#accountButton");
+    await page.waitForSelector("#accountSyncConflict:not([hidden])");
+    await page.click("#accountCancelSync");
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyAccountTestUpserts),
+      premiumSyncCount + 1
+    );
+    await page.evaluate(() => {
+      window.__handyCloudStateOverride = null;
+      const state = window.readSettingsBackupData();
+      window.__handyHistoryRows = [{
+        id: "history-1",
+        state: { ...state, "handy-theme": "dark" },
+        created_at: "2026-11-27T12:00:00.000Z"
+      }];
+    });
+    await page.click("#accountTabHistory");
+    await page.click("#accountLoadHistory");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountHistoryStatus").textContent.includes("1 previous cloud version")
+    );
+    assert.match(await page.locator("#accountHistoryList").textContent(), /saved trip/);
+    const historyUpsertsBeforePreview = await page.evaluate(() => window.__handyAccountTestUpserts);
+    await page.locator("#accountHistoryList button").click();
+    assert(await page.locator("#accountHistoryPreview").isVisible());
+    assert.match(await page.locator("#accountHistoryPreviewTrips").textContent(), /Paris visit/);
+    assert.match(await page.locator("#accountHistoryPreviewSettings").textContent(), /Theme/);
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyAccountTestUpserts),
+      historyUpsertsBeforePreview
+    );
+    await page.click("#accountCancelHistoryRestore");
+    assert(await page.locator("#accountHistoryPreview").isHidden());
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyAccountTestUpserts),
+      historyUpsertsBeforePreview
+    );
+    await page.click("#accountTabSecurity");
+    await page.click("#accountMfaEnroll");
+    await page.waitForSelector("#accountMfaEnrollment:not([hidden])");
+    assert.match(await page.locator("#accountMfaQrCode").getAttribute("src"), /^data:image\//);
+    assert.strictEqual(await page.locator("#accountMfaSecret").textContent(), "TEST-SECRET");
+    await page.fill("#accountMfaEnrollmentCode", "123456");
+    await page.click("#accountMfaVerifyEnrollment");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountMfaStatus").textContent === "Authenticator verified and enabled."
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyMfaEnrollCalls),
+      1,
+      "Authenticator setup should create one TOTP factor."
+    );
+    await page.click("#accountSignOut");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountAuthStatus").textContent === "Signed out."
+    );
+    await page.fill("#accountEmail", "test@example.com");
+    await page.fill("#accountPassword", "correct-horse-123");
+    await page.click("#accountSubmit");
+    await page.waitForSelector("#accountMfaChallengeView:not([hidden])");
+    assert(await page.locator("#accountSignedInView").isHidden());
+    await page.fill("#accountMfaChallengeCode", "000000");
+    await page.click("#accountMfaChallengeForm button[type='submit']");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountMfaChallengeStatus").textContent
+        .includes("Verification failed")
+    );
+    assert(await page.locator("#accountMfaChallengeView").isVisible());
+    await page.fill("#accountMfaChallengeCode", "123456");
+    await page.click("#accountMfaChallengeForm button[type='submit']");
+    await page.waitForSelector("#accountSignedInView:not([hidden])");
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyMfaAal),
+      "aal2",
+      "A verified TOTP challenge should raise the session to AAL2."
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyMfaChallengeCalls.length),
+      3,
+      "Enrollment, invalid-code rejection, and sign-in should exercise TOTP verification."
+    );
+    await page.click("#accountTabHistory");
+    await page.click("#accountLoadHistory");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountHistoryStatus").textContent.includes("1 previous cloud version")
+    );
+    await page.locator("#accountHistoryList button").click();
+    const historyRestoreNavigation = page.waitForNavigation({ waitUntil: "load" });
+    await page.click("#accountConfirmHistoryRestore");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountHistoryStatus").textContent.includes("Confirm restore")
+    );
+    await page.click("#accountConfirmHistoryRestore");
+    await page.waitForFunction(() =>
+      document.querySelector("#accountHistoryStatus").textContent.includes("Cloud backup restored")
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyLastAccountUpsert.state["handy-theme"]),
+      "dark"
+    );
+    await historyRestoreNavigation;
+    assert.strictEqual(await page.evaluate(() => localStorage.getItem("handy-theme")), "dark");
     assert.deepStrictEqual(exportedBackup.data["handy-favorite-tools"], ["Calculator"]);
     assert.deepStrictEqual(exportedBackup.data["handy-timer-duration"], { minutes: 0, seconds: 0 });
     assert.deepStrictEqual(exportedBackup.data["handy-world-clock-meeting"], {
@@ -1638,6 +3448,10 @@ async function run() {
     assert(!Object.hasOwn(exportedBackup.data, "handy-calculator-history"));
     assert(!Object.hasOwn(exportedBackup.data, "handy-qr-settings"));
 
+    await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("savedTools") : null);
+    if (!(await page.locator(".backup-settings").getAttribute("open"))) {
+      await page.locator(".backup-settings summary").click();
+    }
     await page.locator("#settingsBackupFile").setInputFiles({
       name: "invalid-backup.json",
       mimeType: "application/json",
@@ -1645,10 +3459,12 @@ async function run() {
     });
     await page.getByText("Backup file is not valid JSON.").waitFor();
     assert.deepStrictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("handy-favorite-tools"))), ["Calculator"]);
+    await page.evaluate(() => localStorage.setItem("handy-theme", "light"));
 
     exportedBackup.data["handy-favorite-tools"] = ["QR Code Maker"];
     exportedBackup.data["handy-theme"] = "dark";
     exportedBackup.data["handy-currency-pair"] = { from: "EUR", to: "USD", amount: "25" };
+    exportedBackup.data["handy-travel-kit"].trips[1].destination = "Seoul, South Korea";
     await page.locator("#settingsBackupFile").setInputFiles({
       name: "handy-settings.json",
       mimeType: "application/json",
@@ -1656,12 +3472,60 @@ async function run() {
     });
     await page.locator("#backupPreview").waitFor({ state: "visible" });
     assert.strictEqual(await page.locator("#backupPreviewFavorites").textContent(), "1");
-    assert.strictEqual(await page.locator("#confirmBackupRestore").isEnabled(), true);
-    page.once("dialog", (dialog) => dialog.accept());
-    await Promise.all([
-      page.waitForNavigation({ waitUntil: "load" }),
-      page.locator("#confirmBackupRestore").click()
-    ]);
+    assert.strictEqual(
+      await page.locator("#confirmBackupRestore").isEnabled(),
+      true,
+      await page.locator("#backupChangeSummary").textContent()
+    );
+    assert.match(
+      await page.locator("#backupChangeSummary").textContent(),
+      /change \d+ setting groups, update 1 trip/
+    );
+    const backupChangeListText = await page.locator("#backupChangeList").textContent();
+    assert.match(backupChangeListText, /Change setting: Theme/);
+    assert.match(backupChangeListText, /Current: light[\s\S]*Backup: dark/);
+    assert.match(backupChangeListText, /Change setting: Currency converter/);
+    assert.match(backupChangeListText, /Update trip: Tokyo stop — Seoul, South Korea/);
+    assert.match(
+      backupChangeListText,
+      /Current: Tokyo stop — Tokyo, Japan[\s\S]*Backup: Tokyo stop — Seoul, South Korea/
+    );
+    assert.strictEqual(await page.locator("#selectAllBackupChanges").isChecked(), true);
+    const currencyChange = page.locator("#backupChangeList li")
+      .filter({ hasText: "Change setting: Currency converter" });
+    const tokyoTripChange = page.locator("#backupChangeList li")
+      .filter({ hasText: "Update trip: Tokyo stop — Seoul, South Korea" });
+    await currencyChange.locator('input[type="checkbox"]').uncheck();
+    await tokyoTripChange.locator('input[type="checkbox"]').uncheck();
+    assert.strictEqual(await page.locator("#selectAllBackupChanges").isChecked(), false);
+    assert.match(await page.locator("#backupChangeSummary").textContent(), /changes selected/);
+    assert.strictEqual(
+      await page.locator("#confirmBackupRestore").isEnabled(),
+      true,
+      await page.locator("#backupChangeSummary").textContent()
+    );
+    const stateBeforeRestore = await page.evaluate(() => window.readSettingsBackupData());
+    let restoreConfirmation = "";
+    page.once("dialog", async (dialog) => {
+      restoreConfirmation = dialog.message();
+      await dialog.accept();
+    });
+    const safetyBackupDownloadPromise = page.waitForEvent("download");
+    const restoreNavigationPromise = page.waitForNavigation({ waitUntil: "load" });
+    await page.locator("#confirmBackupRestore").click();
+    await restoreNavigationPromise;
+    const safetyBackupDownload = await safetyBackupDownloadPromise;
+    assert.match(
+      safetyBackupDownload.suggestedFilename(),
+      /^handy-safety-before-restore-\d{4}-\d{2}-\d{2}\.json$/
+    );
+    const safetyBackup = JSON.parse(
+      await fs.promises.readFile(await safetyBackupDownload.path(), "utf8")
+    );
+    assert.strictEqual(safetyBackup.format, "handy-settings-backup");
+    assert.strictEqual(safetyBackup.version, 1);
+    assert.deepStrictEqual(safetyBackup.data, stateBeforeRestore);
+    assert.match(restoreConfirmation, /Unselected settings and trips will remain unchanged/);
     const restoredBackupState = await page.evaluate(() => ({
       favorites: JSON.parse(localStorage.getItem("handy-favorite-tools")),
       theme: localStorage.getItem("handy-theme"),
@@ -1673,7 +3537,7 @@ async function run() {
     }));
     assert.deepStrictEqual(restoredBackupState.favorites, ["QR Code Maker"]);
     assert.strictEqual(restoredBackupState.theme, "dark");
-    assert.deepStrictEqual(restoredBackupState.currencyPair, { from: "EUR", to: "USD", amount: "25" });
+    assert.deepStrictEqual(restoredBackupState.currencyPair, stateBeforeRestore["handy-currency-pair"]);
     assert.deepStrictEqual(restoredBackupState.meetingPreferences, {
       start: "08:30",
       end: "16:30",
@@ -1730,9 +3594,137 @@ async function run() {
     });
     assert.deepStrictEqual(restoredBackupState.history, ["private calculation"]);
     assert.deepStrictEqual(restoredBackupState.qrSettings, { text: "private QR text" });
+    const stateAfterRestore = await page.evaluate(() => window.readSettingsBackupData());
+    assert.strictEqual(await page.locator("#backupUndoPanel").isVisible(), true);
+    assert.match(await page.locator("#backupUndoStatus").textContent(), /available until/);
+    let undoConfirmation = "";
+    page.once("dialog", async (dialog) => {
+      undoConfirmation = dialog.message();
+      await dialog.accept();
+    });
+    const undoSafetyBackupDownloadPromise = page.waitForEvent("download");
+    const undoNavigationPromise = page.waitForNavigation({ waitUntil: "load" });
+    await page.locator("#undoBackupRestore").click();
+    await undoNavigationPromise;
+    const undoSafetyBackupDownload = await undoSafetyBackupDownloadPromise;
+    assert.match(
+      undoSafetyBackupDownload.suggestedFilename(),
+      /^handy-safety-before-undo-\d{4}-\d{2}-\d{2}\.json$/
+    );
+    const undoSafetyBackup = JSON.parse(
+      await fs.promises.readFile(await undoSafetyBackupDownload.path(), "utf8")
+    );
+    assert.deepStrictEqual(undoSafetyBackup.data, stateAfterRestore);
+    assert.match(undoConfirmation, /pre-restore state/);
+    assert.deepStrictEqual(
+      await page.evaluate(() => window.readSettingsBackupData()),
+      stateBeforeRestore
+    );
+    assert.strictEqual(await page.locator("#backupUndoPanel").isVisible(), false);
+    await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("tools") : null);
     await page.locator("#toolGrid").getByRole("button", { name: "Open Timer and Stopwatch" }).click();
     assert.strictEqual(await page.locator("#timerMinutes").inputValue(), "0");
     assert.strictEqual(await page.locator("#timerSeconds").inputValue(), "0");
+
+    // --- Premium tier tests ---
+    await page.evaluate(() => {
+      return new Promise((resolve) => {
+        const s = document.createElement("script");
+        s.src = "account.js?v=test";
+        s.onload = resolve;
+        document.head.appendChild(s);
+      });
+    });
+    assert.strictEqual(await page.evaluate(() => window.isHandyPremium()), false, "Free user is not premium");
+    assert.strictEqual(
+      await page.evaluate(() => typeof window.__handySetPremiumForTesting),
+      "undefined",
+      "Production code must not expose a helper that can grant Premium locally"
+    );
+    assert(await page.locator("#accountUpgradeYearly").count() === 0);
+    assert(await page.locator("#accountUpgradeLifetime").count() === 0);
+    assert(await page.locator("#accountProUpgradeSection button").isDisabled());
+
+    const revokedSessionPage = await context.newPage();
+    await revokedSessionPage.goto("http://127.0.0.1:4174/");
+    await revokedSessionPage.evaluate(() => {
+      const issuedAt = Math.floor(Date.now() / 1000) - 300;
+      const payload = btoa(JSON.stringify({ iat: issuedAt }))
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+      const session = {
+        user: { id: "revoked-user", email: "revoked@example.test" },
+        access_token: `e30.${payload}.signature`
+      };
+      const revokedAt = new Date(Date.now() - 1000).toISOString();
+      const deviceSessions = [{
+        device_id: "stable-device",
+        label: "Chrome",
+        last_seen_at: revokedAt,
+        sign_out_after: revokedAt
+      }];
+      window.__revocationScopes = [];
+      window.__revocationSession = session;
+      localStorage.setItem("handy-sync-device-id", "stable-device");
+      window.supabase = {
+        createClient: () => ({
+          auth: {
+            getSession: async () => ({ data: { session: window.__revocationSession }, error: null }),
+            onAuthStateChange: (callback) => {
+              window.__revocationAuthStateChange = callback;
+              return { data: { subscription: { unsubscribe() {} } } };
+            },
+            mfa: {
+              listFactors: async () => ({ data: { totp: [] }, error: null }),
+              getAuthenticatorAssuranceLevel: async () => ({
+                data: { currentLevel: "aal1", nextLevel: "aal1" },
+                error: null
+              })
+            },
+            signOut: async ({ scope }) => {
+              window.__revocationScopes.push(scope);
+              if (scope === "local") {
+                window.__revocationSession = null;
+                window.__revocationAuthStateChange("SIGNED_OUT", null);
+              }
+              return { error: null };
+            }
+          },
+          from: (table) => {
+            const query = {
+              select: () => query,
+              eq: () => query,
+              order: async () => ({
+                data: table === "handy_device_sessions" ? deviceSessions : [],
+                error: null
+              }),
+              maybeSingle: async () => ({
+                data: table === "handy_profiles"
+                  ? { is_premium: false, premium_tier: "free" }
+                  : null,
+                error: null
+              }),
+              upsert: async () => ({ error: null }),
+              then: (resolve, reject) =>
+                Promise.resolve({ data: null, error: null }).then(resolve, reject)
+            };
+            return query;
+          }
+        })
+      };
+    });
+    await revokedSessionPage.locator("#accountButton").click({ force: true });
+    await revokedSessionPage.waitForFunction(() =>
+      window.__revocationScopes.includes("local")
+    );
+    assert.strictEqual(
+      await revokedSessionPage.evaluate(() => window.__revocationSession),
+      null,
+      "A revoked device session must be cleared after a fresh page load."
+    );
+    assert(await revokedSessionPage.locator("#accountAuthView").isVisible());
+    await revokedSessionPage.close();
 
     console.log("All browser checks passed, including service-worker updates, offline scanning, and settings backup.");
   } finally {

@@ -42,7 +42,7 @@ async function verifyBrowser(name, browserType, contextOptions = {}) {
     assert.match(headers["content-security-policy"] || "", /default-src 'self'/);
     assert.match(headers["permissions-policy"] || "", /camera=\(self\)/);
     assert.strictEqual(await page.title(), "Handy — Everyday tools for everyone");
-    assert.strictEqual(await page.locator(".tool-card").count(), 6);
+    assert.strictEqual(await page.locator(".tool-card").count(), 8);
     const mobileLayout = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
@@ -72,6 +72,7 @@ async function verifyBrowser(name, browserType, contextOptions = {}) {
       `${name} has undersized mobile touch targets.`
     );
 
+    await page.evaluate(() => window.navigateHandyPage("tools"));
     await page.getByRole("button", { name: "Open Calculator" }).click();
     await page.waitForSelector("#calculatorModal:not([hidden])");
     await page.keyboard.press("Escape");

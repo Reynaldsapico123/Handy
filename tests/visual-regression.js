@@ -212,6 +212,10 @@ async function run() {
 
         for (const target of targets) {
           if (targetFilter && target.name !== targetFilter) continue;
+          await page.evaluate(
+            (pageId) => window.navigateHandyPage(pageId),
+            target.name === "guides" ? "learn" : "tools"
+          );
           await page.locator(target.trigger).click();
           const modal = page.locator(target.modal);
           await modal.waitFor({ state: "visible" });
