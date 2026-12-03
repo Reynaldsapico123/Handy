@@ -152,6 +152,7 @@ async function run() {
         configurable: true,
         value: true
       });
+      window.navigateHandyPage("about");
       document.querySelector("#privacyPanel").open = true;
     });
     await page.click("#refreshDiagnostics");
