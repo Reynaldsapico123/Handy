@@ -72,7 +72,10 @@ const server = http.createServer((request, response) => {
 });
 
 function compareScreenshot(name, actualBuffer) {
-  const baselinePath = path.join(baselineDir, `${name}.png`);
+  const platformBaselinePath = path.join(baselineDir, `${name}.${process.platform}.png`);
+  const baselinePath = fs.existsSync(platformBaselinePath)
+    ? platformBaselinePath
+    : path.join(baselineDir, `${name}.png`);
   if (updateBaselines || !fs.existsSync(baselinePath)) {
     fs.mkdirSync(baselineDir, { recursive: true });
     fs.writeFileSync(baselinePath, actualBuffer);
