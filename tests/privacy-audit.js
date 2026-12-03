@@ -81,7 +81,7 @@ async function run() {
 
     await page.evaluate(() => window.navigateHandyPage("about"));
     assert(await page.locator("#privacyPanel").isVisible(), "Privacy controls should be reachable outside the hidden footer.");
-    assert.match(await page.locator("#privacyPanel").textContent(), /No advertising scripts or ad tracking are running/);
+    assert.match(await page.locator("#privacyPanel").textContent(), /Handy does not currently run advertising scripts or ad tracking/);
     await page.locator(".privacy-panel summary").click();
     await page.waitForFunction(() => document.querySelector("#privacyPanel").open);
 
