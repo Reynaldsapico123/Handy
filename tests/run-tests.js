@@ -1848,6 +1848,39 @@ async function run() {
         await directPage.waitForFunction(() => !new URL(location.href).searchParams.has("tool"));
       }
 
+      const scrollEmbeddedControlIntoView = async (control) => {
+        const bounds = await control.boundingBox();
+        assert(bounds);
+        await directPage.evaluate(({ top, bottom }) => {
+          const margin = 24;
+          if (top < margin) window.scrollBy(0, top - margin);
+          else if (bottom > window.innerHeight - margin) {
+            window.scrollBy(0, bottom - window.innerHeight + margin);
+          }
+        }, { top: bounds.y, bottom: bounds.y + bounds.height });
+      };
+
+      await directPage.goto("http://127.0.0.1:4174/calculator/", { waitUntil: "networkidle" });
+      const embeddedCalculator = directPage.frameLocator("iframe.page-embed");
+      await embeddedCalculator.locator("#calculatorModal:not([hidden])").waitFor();
+      await directPage.getByRole("link", { name: "Use Calculator", exact: true }).click();
+      assert.strictEqual(new URL(directPage.url()).hash, "#interactive-tool");
+      await scrollEmbeddedControlIntoView(embeddedCalculator.getByRole("button", { name: "Calculate result" }));
+      await embeddedCalculator.getByRole("button", { name: "2", exact: true }).click();
+      await embeddedCalculator.getByRole("button", { name: "+", exact: true }).click();
+      await embeddedCalculator.getByRole("button", { name: "3", exact: true }).click();
+      await embeddedCalculator.getByRole("button", { name: "Calculate result" }).click();
+      assert.strictEqual(await embeddedCalculator.locator("#calculatorOutput").textContent(), "5");
+
+      await directPage.goto("http://127.0.0.1:4174/unit-converter/", { waitUntil: "networkidle" });
+      const embeddedUnitConverter = directPage.frameLocator("iframe.page-embed");
+      await embeddedUnitConverter.locator("#unitConverterModal:not([hidden])").waitFor();
+      await directPage.getByRole("link", { name: "Use Unit Converter", exact: true }).click();
+      assert.strictEqual(new URL(directPage.url()).hash, "#interactive-tool");
+      await scrollEmbeddedControlIntoView(embeddedUnitConverter.locator("#unitFromValue"));
+      await embeddedUnitConverter.locator("#unitFromValue").fill("5");
+      assert.strictEqual(await embeddedUnitConverter.locator("#unitToValue").inputValue(), "0.005");
+
       await directPage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
       await directPage.evaluate(() => window.navigateHandyPage("tools"));
       await directPage.evaluate(async () => {

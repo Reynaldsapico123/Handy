@@ -103,8 +103,9 @@ function renderToolPage(page) {
       <p class="eyebrow">FREE ONLINE TOOL</p>
       <h1>${escapeHtml(page.h1)}</h1>
       <p>${escapeHtml(page.intro)}</p>
+      <a class="tool-jump" href="#interactive-tool">Use ${escapeHtml(page.name)}</a>
     </section>
-    <section class="tool-area" aria-label="Interactive ${escapeHtml(page.name)}">
+    <section class="tool-area" id="interactive-tool" aria-label="Interactive ${escapeHtml(page.name)}">
       <script src="/tool-page-runtime.js"></script>
       <iframe class="page-embed page-embed-${escapeHtml(page.slug)}" src="${escapeHtml(embedUrl)}" title="Interactive ${escapeHtml(page.name)}" loading="eager" allow="${page.mode === "scan" ? "camera" : ""}" referrerpolicy="strict-origin-when-cross-origin"></iframe>
     </section>

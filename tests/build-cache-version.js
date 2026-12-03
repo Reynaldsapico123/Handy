@@ -53,6 +53,8 @@ for (const page of toolPages) {
   assert(pageHtml.includes(`<title>${escapeHtml(page.title)}</title>`));
   assert(pageHtml.includes(`<meta name="description" content="${escapeHtml(page.description)}">`));
   assert(pageHtml.includes(`<link rel="canonical" href="${canonical}">`));
+  assert(pageHtml.includes(`<a class="tool-jump" href="#interactive-tool">Use ${escapeHtml(page.name)}</a>`));
+  assert(pageHtml.includes(`<section class="tool-area" id="interactive-tool" aria-label="Interactive ${escapeHtml(page.name)}">`));
   assert(pageHtml.includes(`<meta property="og:url" content="${canonical}">`));
   assert.match(pageHtml, /<meta name="twitter:card" content="summary_large_image">/);
   assert(structuredData, `Generated page ${page.slug} should include structured data.`);
