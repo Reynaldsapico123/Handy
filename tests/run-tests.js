@@ -20,7 +20,9 @@ const server = http.createServer((request, response) => {
   const requestPath = requestUrl.pathname;
   const pagePath = requestPath === "/" ? "/index.html" : requestPath;
   const requestedPath = path.extname(pagePath) ? pagePath : `${pagePath}.html`;
-  const filePath = path.resolve(root, `.${requestedPath}`);
+  const filePath = requestPath !== "/" && requestPath.endsWith("/")
+    ? path.resolve(root, "dist", `.${requestPath}`, "index.html")
+    : path.resolve(root, `.${requestedPath}`);
   if (!filePath.startsWith(root)) {
     response.writeHead(403);
     response.end("Forbidden");
@@ -48,6 +50,11 @@ async function run() {
   const browserErrors = [];
   const requestedToolScripts = new Set();
   const requestedToolStyles = new Set();
+  await page.route("**/api/billing/paymongo-status", (route) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify({ available: false, publicKey: null })
+  }));
   await page.route("**/api/billing/gumroad-status", (route) => route.fulfill({
     status: 200,
     contentType: "application/json",
@@ -61,13 +68,13 @@ async function run() {
   page.on("request", (request) => {
     const pathname = new URL(request.url()).pathname;
     if (
-      /\/(?:calculator|unit-converter|timer|guides|world-clock|currency|qr-code)\.js$/.test(pathname)
+      /\/(?:calculator|unit-converter|timer|guides|world-clock|currency|qr-code|password-generator|color-converter)\.js$/.test(pathname)
       || pathname.endsWith("/qrcode-generator/dist/qrcode.js")
       || pathname.endsWith("/jsqr/dist/jsQR.js")
     ) {
       requestedToolScripts.add(pathname);
     }
-    if (/\/(?:calculator|unit-converter|timer|guides|world-clock|currency|qr-code)\.css$/.test(pathname)) {
+    if (/\/(?:calculator|unit-converter|timer|guides|world-clock|currency|qr-code|password-generator|color-converter)\.css$/.test(pathname)) {
       requestedToolStyles.add(pathname);
     }
   });
@@ -112,9 +119,96 @@ async function run() {
 
   try {
     await page.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
+    const accountScopeContext = await browser.newContext({ serviceWorkers: "block" });
+    try {
+      const accountScopePage = await accountScopeContext.newPage();
+      await accountScopePage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
+      await accountScopePage.evaluate(() => {
+        localStorage.setItem("handy-travel-kit", JSON.stringify({
+          activeId: "guest-trip",
+          trips: [{
+            id: "guest-trip",
+            name: "Guest trip",
+            destination: "Tokyo, Japan",
+            homeCurrency: "USD",
+            destinationCurrency: "JPY",
+            timeZone: "Asia/Tokyo",
+            startDate: "",
+            endDate: "",
+            qrNote: "",
+            checklist: [],
+            itinerary: [],
+            budget: { limit: 0, currency: "USD", expenses: [] }
+          }]
+        }));
+      });
+      await accountScopePage.reload({ waitUntil: "networkidle" });
+      const declinedImport = await accountScopePage.evaluate(async () => {
+        let confirmations = 0;
+        window.confirm = () => {
+          confirmations += 1;
+          return false;
+        };
+        window.isHandyPremium = () => true;
+        window.setHandyTravelKitAccountScope("account-a");
+        const result = await window.prepareHandyTravelKitAccountScope("account-a");
+        return {
+          confirmations,
+          declined: result.declined,
+          accountStore: localStorage.getItem("handy-travel-kit:account:account-a"),
+          guestTrips: JSON.parse(localStorage.getItem("handy-travel-kit")).trips.length
+        };
+      });
+      assert.strictEqual(declinedImport.confirmations, 1, "Importing guest trips must require confirmation.");
+      assert.strictEqual(declinedImport.declined, true);
+      assert.strictEqual(declinedImport.accountStore, null, "Declining must not copy guest trips.");
+      assert.strictEqual(declinedImport.guestTrips, 1, "Declining must preserve guest trips.");
+
+      const accountIsolation = await accountScopePage.evaluate(async () => {
+        const accountTrip = {
+          id: "account-a-trip",
+          name: "Account A trip",
+          destination: "Paris, France",
+          homeCurrency: "USD",
+          destinationCurrency: "EUR",
+          timeZone: "Europe/Paris",
+          startDate: "",
+          endDate: "",
+          qrNote: "",
+          checklist: [],
+          itinerary: [],
+          budget: { limit: 0, currency: "USD", expenses: [] }
+        };
+        localStorage.setItem("handy-travel-kit:account:account-a", JSON.stringify({
+          activeId: accountTrip.id,
+          trips: [accountTrip]
+        }));
+        window.setHandyTravelKitAccountScope("account-b");
+        window.confirm = () => true;
+        const result = await window.prepareHandyTravelKitAccountScope("account-b");
+        const accountBBackup = window.readSettingsBackupData()["handy-travel-kit"];
+        window.setHandyTravelKitAccountScope("account-a");
+        const accountATrips = window.readSettingsBackupData()["handy-travel-kit"].trips;
+        window.setHandyTravelKitAccountScope(null);
+        const guestTrips = window.readSettingsBackupData()["handy-travel-kit"].trips;
+        return {
+          imported: result.imported,
+          accountBTrips: accountBBackup.trips.map((trip) => trip.id),
+          accountATrips: accountATrips.map((trip) => trip.id),
+          guestTrips: guestTrips.map((trip) => trip.id)
+        };
+      });
+      assert.strictEqual(accountIsolation.imported, 1, "Confirmed guest import should copy trips into the selected account.");
+      assert.deepStrictEqual(accountIsolation.accountBTrips, ["guest-trip"]);
+      assert.deepStrictEqual(accountIsolation.accountATrips, ["account-a-trip"]);
+      assert.deepStrictEqual(accountIsolation.guestTrips, ["guest-trip"]);
+    } finally {
+      await accountScopeContext.close();
+    }
     assert.strictEqual(await page.title(), "Handy — Everyday tools for everyone");
-    assert.strictEqual(await page.locator(".tool-card").count(), 8);
+    assert.strictEqual(await page.locator(".tool-card").count(), 10);
     assert.strictEqual(await page.locator("#tools").isVisible(), false, "Tool cards should be exclusive to the Tools page.");
+    assert.strictEqual(await page.locator("#adBannerSlot").count(), 0, "The inactive ad placeholder should not be displayed.");
     await page.evaluate(() => window.navigateHandyPage("tools"));
     assert(await page.locator("#tools").isVisible(), "The Tools page should display its tool cards.");
     await page.evaluate(() => window.navigateHandyPage("home"));
@@ -247,6 +341,18 @@ async function run() {
     assert.strictEqual(requestedToolScripts.size, 0, "Filtering tools should not load tool modules.");
     assert.strictEqual(await page.locator(".tool-card:not(.hidden)").count(), 1);
     assert.strictEqual(await page.locator("#searchInput").getAttribute("aria-expanded"), "false");
+
+    await page.evaluate(() => window.navigateHandyPage("about"));
+    assert(await page.locator("#about h1").isVisible());
+    assert(await page.locator("#privacyPanel").isVisible());
+    assert.match(await page.locator("#aboutPrivacyTitle").textContent(), /Privacy/);
+    await page.evaluate(() => window.navigateHandyPage("learn"));
+    await page.locator(".learn-link").click();
+    await page.waitForSelector("#guidesModal:not([hidden])");
+    assert(await page.locator("#guidesModal").isVisible());
+    assert(await page.locator("#guidesModal").getByText("Create a Travel Kit").isVisible());
+    assert(await page.locator("#guidesModal").getByText("Use Travel Kit on travel day").isVisible());
+    await page.keyboard.press("Escape");
 
     await page.evaluate(() => window.navigateHandyPage("home"));
     await page.fill("#searchInput", "");
@@ -428,6 +534,53 @@ async function run() {
     assert(await page.locator("#calculatorModal").evaluate((modal) => modal.hidden));
     assert(await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).evaluate((button) => document.activeElement === button));
     await page.waitForFunction(() => !new URL(location.href).searchParams.has("tool"));
+    await page.locator("#toolGrid").getByRole("button", { name: "Open Color Converter" }).click();
+    await page.waitForSelector("#colorModal:not([hidden])");
+    assert(requestedToolScripts.has("/color-converter.js"));
+    assert(requestedToolStyles.has("/color-converter.css"));
+    await page.fill("#hexInput", "#ff0000");
+    assert.strictEqual(await page.locator("#rgbOutput").textContent(), "255, 0, 0");
+    assert.strictEqual(await page.locator("#hslOutput").textContent(), "hsl(0, 100%, 50%)");
+    assert.strictEqual(await page.locator("#cmykOutput").textContent(), "C: 0%, M: 100%, Y: 100%, K: 0%");
+    await page.fill("#hexInput", "invalid");
+    assert.match(await page.locator("#colorStatus").textContent(), /valid 6-digit HEX/);
+    assert(await page.locator("#copyColor").isDisabled());
+    await page.keyboard.press("Escape");
+    await page.locator("#colorModal").waitFor({ state: "hidden" });
+
+    await page.evaluate(() => {
+      window.__originalPremiumCheck = window.isHandyPremium;
+      window.isHandyPremium = () => false;
+    });
+    await page.locator("#toolGrid").getByRole("button", { name: "Open Password Generator" }).click();
+    await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Premium feature"));
+    assert(await page.locator("#passwordModal").evaluate((modal) => modal.hidden));
+    assert(requestedToolScripts.has("/password-generator.js"));
+    assert(requestedToolStyles.has("/password-generator.css"));
+    await page.evaluate(() => { window.isHandyPremium = () => true; });
+    await page.locator("#toolGrid").getByRole("button", { name: "Open Password Generator" }).click();
+    await page.waitForSelector("#passwordModal:not([hidden])");
+    await page.locator("#passwordLength").evaluate((slider) => {
+      slider.value = "24";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await page.click("#generatePassword");
+    const generatedPassword = await page.locator("#generatedPassword").textContent();
+    assert.strictEqual(generatedPassword.length, 24);
+    assert(/[a-z]/.test(generatedPassword));
+    assert(/[A-Z]/.test(generatedPassword));
+    assert(/\d/.test(generatedPassword));
+    assert(/[^A-Za-z0-9]/.test(generatedPassword));
+    await page.locator("#uppercaseToggle").uncheck();
+    await page.locator("#numbersToggle").uncheck();
+    await page.locator("#symbolsToggle").uncheck();
+    await page.click("#generatePassword");
+    const lowercasePassword = await page.locator("#generatedPassword").textContent();
+    assert.strictEqual(lowercasePassword.length, 24);
+    assert(/^[a-z]+$/.test(lowercasePassword));
+    await page.evaluate(() => { window.isHandyPremium = window.__originalPremiumCheck; });
+    await page.keyboard.press("Escape");
+    await page.locator("#passwordModal").waitFor({ state: "hidden" });
     assert((await page.locator(".saved-tool").count()) >= 1);
 
     await page.getByRole("button", { name: "Open Unit Converter" }).click();
@@ -548,6 +701,11 @@ async function run() {
     });
     const recoveryPage = await recoveryContext.newPage();
     await recoveryPage.setViewportSize({ width: 1366, height: 768 });
+    await recoveryPage.route("**/api/billing/paymongo-status", (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ available: false, publicKey: null })
+    }));
     await recoveryPage.route("**/api/billing/gumroad-status", (route) => route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -720,6 +878,12 @@ async function run() {
     await recoveryPage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
     await recoveryPage.click("#accountButton");
     await recoveryPage.waitForSelector("#accountModal:not([hidden])");
+    const loginPanelSize = await recoveryPage.locator(".account-panel").evaluate((panel) => ({
+      width: panel.clientWidth,
+      viewportWidth: window.innerWidth
+    }));
+    assert(loginPanelSize.width <= 480);
+    assert(loginPanelSize.width < loginPanelSize.viewportWidth / 2);
     await recoveryPage.click("#accountModeSwitch");
     await recoveryPage.fill("#accountEmail", "drill@example.com");
     await recoveryPage.fill("#accountPassword", "correct-horse-123");
@@ -732,13 +896,17 @@ async function run() {
       const panel = document.querySelector(".account-panel");
       const overview = document.querySelector("#accountPanelOverview");
       return {
+        panelWidth: panel.clientWidth,
+        viewportWidth: window.innerWidth,
         panelHeight: panel.clientHeight,
         viewportHeight: window.innerHeight,
-        overviewScrolls: overview.scrollHeight > overview.clientHeight + 1
+        overviewOverflowY: getComputedStyle(overview).overflowY
       };
     });
-    assert(accountWindowSize.panelHeight >= accountWindowSize.viewportHeight - 40);
-    assert.strictEqual(accountWindowSize.overviewScrolls, false, "The overview should fit without scrolling at desktop size.");
+    assert(accountWindowSize.panelWidth < accountWindowSize.viewportWidth - 80);
+    assert(accountWindowSize.panelHeight <= accountWindowSize.viewportHeight * 0.9);
+    assert(accountWindowSize.panelHeight < accountWindowSize.viewportHeight - 40);
+    assert.strictEqual(accountWindowSize.overviewOverflowY, "auto");
     await recoveryPage.click("#accountTabSecurity");
     await recoveryPage.keyboard.press("ArrowRight");
     assert.strictEqual(await recoveryPage.locator("#accountTabHistory").getAttribute("aria-selected"), "true");
@@ -979,7 +1147,7 @@ async function run() {
         body: JSON.stringify({
           result: "success",
           time_last_update_utc: "2026-11-22T00:00:00Z",
-          rates: { USD: 1, EUR: 0.9, GBP: 0.8, JPY: 150, AUD: 1.5, CAD: 1.3, CHF: 0.9, CNY: 7, INR: 80, SGD: 1.3, AED: 3.6, NZD: 1.6 }
+          rates: { USD: 1, EUR: 0.9, GBP: 0.8, JPY: 150, AUD: 1.5, CAD: 1.3, CHF: 0.9, CNY: 7, INR: 80, PHP: 58, SGD: 1.3, AED: 3.6, NZD: 1.6 }
         })
       });
     });
@@ -1026,6 +1194,11 @@ async function run() {
     assert.strictEqual(await page.locator("#currencyResult").textContent(), "100");
     await page.click("#currencySwap");
     assert.strictEqual(await page.locator("#currencyAmount").inputValue(), "100");
+    await page.selectOption("#currencyTo", "PHP");
+    await page.fill("#currencyAmount", "1");
+    assert.strictEqual(await page.locator("#currencyResult").textContent(), "58");
+    await page.selectOption("#currencyTo", "EUR");
+    await page.fill("#currencyAmount", "100");
     await page.click("#currencyCopyResult");
     await page.waitForFunction(() => window.copiedCurrencyConversion === "100 USD = 90 EUR");
     await page.getByText("Conversion copied.").waitFor();
@@ -1033,6 +1206,7 @@ async function run() {
       JSON.parse(localStorage.getItem("handy-currency-live-rates"))
     );
     assert.strictEqual(savedLiveRates.rates.EUR, 0.9);
+    assert.strictEqual(savedLiveRates.rates.PHP, 58);
     assert.strictEqual(savedLiveRates.updatedAt, "2026-11-22T00:00:00Z");
     const refreshResponse = page.waitForResponse("https://open.er-api.com/v6/latest/USD");
     await page.click("#currencyRefresh");
@@ -1394,8 +1568,7 @@ async function run() {
     await page.emulateMedia({ reducedMotion: "reduce" });
     assert.strictEqual(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "auto");
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    assert(await page.locator(".mobile-bottom-nav").isVisible());
-    assert.strictEqual(await page.locator(".mobile-bottom-nav a, .mobile-bottom-nav button").count(), 3);
+    assert.strictEqual(await page.locator(".mobile-bottom-nav").count(), 0);
     await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("tools") : null);
     await page.locator("#toolCustomizer summary").click();
     assert(await page.evaluate(() => {
@@ -1405,22 +1578,6 @@ async function run() {
     }), "The Tools page should scroll when Customize tools is expanded.");
     await page.locator("#toolCustomizer .tool-customizer-actions").scrollIntoViewIfNeeded();
     assert(await page.evaluate(() => document.querySelector("#tools").scrollTop > 0));
-    await page.selectOption("#mobileQuickAction1", "home");
-    await page.selectOption("#mobileQuickAction2", "scan");
-    await page.selectOption("#mobileQuickAction3", "bill-splitter");
-    await page.waitForSelector('[data-mobile-action="bill-splitter"]');
-    await page.locator('[data-mobile-action="bill-splitter"]').click();
-    await page.waitForSelector("#billSplitterModal:not([hidden])");
-    await page.keyboard.press("Escape");
-    await page.selectOption("#mobileQuickAction3", "recipe-scaler");
-    await page.waitForSelector('[data-mobile-action="recipe-scaler"]');
-    await page.locator('[data-mobile-action="recipe-scaler"]').click();
-    await page.waitForSelector("#recipeScalerModal:not([hidden])");
-    await page.keyboard.press("Escape");
-    await page.selectOption("#mobileQuickAction3", "calculator");
-    await page.waitForSelector('[data-mobile-action="calculator"]');
-    assert.strictEqual(await page.locator(".mobile-bottom-nav button, .mobile-bottom-nav a").count(), 3);
-    assert.strictEqual(await page.locator('[data-mobile-action="calculator"]').count(), 1);
     assert.strictEqual(await page.evaluate(() => getComputedStyle(document.documentElement).width), "390px");
     assert(await page.evaluate(() => {
       const navButton = document.querySelector("#menuToggle");
@@ -1459,31 +1616,38 @@ async function run() {
       return section.scrollTop > 0 && status.bottom <= section.getBoundingClientRect().bottom + 1;
     }), "Travel Kit's lower content should be reachable within the page.");
     assert(await page.evaluate(() => {
-      const save = document.querySelector("#mobileTravelSave").getBoundingClientRect();
-      const nav = document.querySelector(".mobile-bottom-nav").getBoundingClientRect();
-      const calculator = document.querySelector('[data-mobile-action="calculator"]');
-      const calculatorRect = calculator.getBoundingClientRect();
-      const topmost = document.elementFromPoint(
-        calculatorRect.left + calculatorRect.width / 2,
-        calculatorRect.top + calculatorRect.height / 2
-      );
-      return save.bottom <= nav.top + 1
-        && save.width >= 300
-        && topmost?.closest('[data-mobile-action="calculator"]') === calculator;
-    }));
-    await page.locator('[data-mobile-action="calculator"]').click();
-    await page.waitForSelector("#calculatorModal:not([hidden])");
-    await page.keyboard.press("Escape");
+      const save = document.querySelector(".mobile-travel-save");
+      const saveRect = save.getBoundingClientRect();
+      const manager = document.querySelector(".travel-kit-manager");
+      return getComputedStyle(save).position === "fixed"
+        && saveRect.width >= 300
+        && saveRect.bottom <= window.innerHeight
+        && getComputedStyle(manager).position === "relative"
+        && manager.querySelector("#newTravelKit") !== null;
+    }), "Save should stay fixed while the Saved trips row scrolls with the form.");
     await page.evaluate(() => {
       const section = document.querySelector("#travelKit");
-      section.scrollTop = Math.min(100, section.scrollHeight - section.clientHeight);
+      section.scrollTop = Math.min(500, section.scrollHeight - section.clientHeight);
     });
     await page.waitForTimeout(150);
-    assert(await page.evaluate(() => {
+    const stickyManagerMetrics = await page.evaluate(() => {
+      const section = document.querySelector("#travelKit");
       const manager = document.querySelector(".travel-kit-manager");
-      return getComputedStyle(manager).position === "sticky"
-        && manager.getBoundingClientRect().top >= 68;
-    }));
+      return {
+        position: getComputedStyle(manager).position,
+        sectionTop: section.getBoundingClientRect().top,
+        managerTop: manager.getBoundingClientRect().top,
+        scrollTop: section.scrollTop,
+        sectionScrollHeight: section.scrollHeight,
+        sectionClientHeight: section.clientHeight
+      };
+    });
+    assert(
+      stickyManagerMetrics.position === "relative"
+      && stickyManagerMetrics.scrollTop > 0
+      && stickyManagerMetrics.managerTop < stickyManagerMetrics.sectionTop,
+      `The Saved trips row should scroll out of the way on mobile. ${JSON.stringify(stickyManagerMetrics)}`
+    );
 
     const offlineContext = await browser.newContext({ serviceWorkers: "allow" });
     try {
@@ -1506,7 +1670,7 @@ async function run() {
           body: JSON.stringify({
             result: "success",
             time_last_update_utc: "2026-11-22T01:00:00Z",
-            rates: { USD: 1, EUR: 0.75, GBP: 0.8, JPY: 150, AUD: 1.5, CAD: 1.3, CHF: 0.9, CNY: 7, INR: 80, SGD: 1.3, AED: 3.6, NZD: 1.6 }
+            rates: { USD: 1, EUR: 0.75, GBP: 0.8, JPY: 150, AUD: 1.5, CAD: 1.3, CHF: 0.9, CNY: 7, INR: 80, PHP: 58, SGD: 1.3, AED: 3.6, NZD: 1.6 }
           })
         });
       });
@@ -1804,11 +1968,24 @@ async function run() {
       assert(await directPage.locator("#arrivalModeToggle").isVisible());
       assert(await directPage.locator("#arrivalModeToggle").isDisabled());
       assert.match(await directPage.locator("#arrivalModeAvailability").textContent(), /Save or select a trip/);
-      assert(await directPage.locator("[data-checklist-template='essentials']").isDisabled());
-      assert.match(await directPage.locator("#travelChecklistStatus").textContent(), /Save the trip before adding/);
+      assert(await directPage.locator("[data-checklist-template='essentials']").isEnabled());
+      assert(await directPage.locator("#travelChecklistItem").isEnabled());
+      assert(await directPage.locator("#itineraryNotesInput").isDisabled());
+      assert(await directPage.locator("#saveTripNotes").isDisabled());
+      assert.match(await directPage.locator("#travelChecklistStatus").textContent(), /Add checklist items now/);
       await directPage.click("#startFirstTravelKit");
       assert.strictEqual(await directPage.evaluate(() => document.activeElement.id), "travelKitName");
+      await directPage.click("[data-checklist-template='essentials']");
+      assert.strictEqual(await directPage.locator("#travelChecklistList .travel-checklist-item").count(), 5);
+      await directPage.fill("#travelChecklistItem", "Boarding pass");
+      await directPage.click("#addTravelChecklistItem");
+      assert.strictEqual(await directPage.locator("#travelChecklistList .travel-checklist-item").count(), 6);
       await directPage.fill("#travelKitName", "Tokyo getaway");
+      await directPage.fill("#travelKitDestination", "Manila, Philippines");
+      assert(await directPage.locator("#travelPlanningSuggestion").isVisible());
+      await directPage.click("#applyTravelPlanningSuggestion");
+      assert.strictEqual(await directPage.locator("#travelKitTimeZone").inputValue(), "Asia/Manila");
+      assert.strictEqual(await directPage.locator("#travelKitDestinationCurrency").inputValue(), "PHP");
       await directPage.fill("#travelKitDestination", "Tokyo, Japan");
       await directPage.fill("#travelKitStartDate", "2026-12-10");
       await directPage.fill("#travelKitEndDate", "2026-12-15");
@@ -1826,6 +2003,9 @@ async function run() {
       await directPage.selectOption("#travelKitTimeZone", "Asia/Tokyo");
       await directPage.fill("#travelKitQrNote", "https://example.test/tokyo");
       await directPage.evaluate(() => {
+        window.getHandyTravelKitPremiumStatus = async () => false;
+      });
+      await directPage.evaluate(() => {
         window.__travelKitChangeEvents = 0;
         window.addEventListener("handy:travel-kit-changed", () => {
           window.__travelKitChangeEvents += 1;
@@ -1833,13 +2013,183 @@ async function run() {
       });
       await directPage.click("#travelKitForm [type='submit']");
       await directPage.waitForFunction(() => window.__travelKitChangeEvents === 1);
+      const savedTripId = await directPage.evaluate(() =>
+        JSON.parse(localStorage.getItem("handy-travel-kit")).activeId
+      );
+      const itineraryNotes = "Arrive at 8 PM\nCheck in at the hotel <script>alert(1)</script>";
+      assert(await directPage.locator("#itineraryNotesInput").isEnabled());
+      await directPage.fill("#itineraryNotesInput", itineraryNotes);
+      await directPage.click("#saveTripNotes");
+      assert.strictEqual(await directPage.locator("#displayedItineraryNotes").textContent(), itineraryNotes);
+      assert.strictEqual(await directPage.locator("#displayedItineraryNotes script").count(), 0);
+      assert.strictEqual(
+        await directPage.evaluate((tripId) => {
+          const key = `handy-itinerary-notes:handy-travel-kit:${encodeURIComponent(tripId)}`;
+          return JSON.parse(localStorage.getItem(key)).notes;
+        }, savedTripId),
+        itineraryNotes
+      );
+      assert.strictEqual(
+        await directPage.evaluate(() => Object.keys(window.getAllTripItineraryNotes()).length),
+        1
+      );
+      await directPage.evaluate(() => window.setHandyTravelKitAccountScope("itinerary-notes-isolation-test"));
+      assert(await directPage.locator("#itineraryNotesInput").isDisabled());
+      assert(await directPage.locator("#displayedItineraryNotes").isHidden());
+      assert.strictEqual(
+        await directPage.evaluate(() => Object.keys(window.getAllTripItineraryNotes()).length),
+        0,
+        "Itinerary notes should not leak into another account's storage scope."
+      );
+      await directPage.evaluate(() => window.setHandyTravelKitAccountScope(null));
+      assert.strictEqual(await directPage.locator("#itineraryNotesInput").inputValue(), itineraryNotes);
+      await directPage.click("#clearTripNotes");
+      assert.strictEqual(await directPage.locator("#displayedItineraryNotes").textContent(), "No itinerary notes yet.");
+      assert.strictEqual(
+        await directPage.evaluate((tripId) => window.getTripItineraryNotes(tripId), savedTripId),
+        ""
+      );
+      await directPage.waitForSelector("#itineraryDaysContainer:not([hidden])");
+      assert.match(await directPage.locator("#dayLimitMessage").textContent(), /0 of 3 free days/);
+      for (let dayNumber = 1; dayNumber <= 3; dayNumber += 1) {
+        await directPage.click("#addDayBtn");
+        await directPage.waitForSelector("#dayPlannerModal:not([hidden])");
+        assert(await directPage.locator("#dayTitleField").isHidden());
+        assert(await directPage.locator("#dayDateField").isHidden());
+        await directPage.fill("#newDayNotes", `Activities for day ${dayNumber}`);
+        await directPage.click("#saveDayBtn");
+        await directPage.waitForFunction(
+          (count) => document.querySelectorAll("#itineraryDaysList .day-card").length === count,
+          dayNumber
+        );
+      }
+      assert.deepStrictEqual(await directPage.locator("#itineraryDaysList .day-card-title").allTextContents(), ["Day 1", "Day 2", "Day 3"]);
+      assert(await directPage.locator("#addDayBtn").isDisabled());
+      assert.strictEqual(await directPage.locator("#itineraryDaysList [data-day-action]").count(), 0);
+      await directPage.locator("#itineraryDaysList .day-card").first().locator("[data-item-action='add']").click();
+      await directPage.waitForSelector("#itineraryItemModal:not([hidden])");
+      await directPage.fill("#itineraryItemName", "Airport arrival");
+      await directPage.fill("#itineraryItemTime", "09:30");
+      await directPage.fill("#itineraryItemLocation", "Tokyo airport");
+      await directPage.fill("#itineraryItemNotes", "Terminal 3");
+      await directPage.click("#saveItineraryItemBtn");
+      await directPage.waitForFunction(() =>
+        document.querySelector("#itineraryDaysList .day-item-title")?.textContent === "Airport arrival"
+      );
+      assert.match(
+        await directPage.locator("#itineraryDaysList .day-card").first().textContent(),
+        /09:30.*Tokyo airport.*Terminal 3/
+      );
+      await directPage.getByRole("button", { name: "Edit Airport arrival" }).click();
+      await directPage.waitForSelector("#itineraryItemModal:not([hidden])");
+      await directPage.fill("#itineraryItemName", "Airport pickup");
+      await directPage.click("#saveItineraryItemBtn");
+      await directPage.waitForFunction(() =>
+        document.querySelector("#itineraryDaysList .day-item-title")?.textContent === "Airport pickup"
+      );
+      assert(await directPage.getByRole("button", { name: "Delete Airport pickup" }).isVisible());
+      directPage.once("dialog", (dialog) => { void dialog.accept(); });
+      await directPage.getByRole("button", { name: "Delete Airport pickup" }).click();
+      await directPage.waitForFunction(() =>
+        document.querySelectorAll("#itineraryDaysList .day-item").length === 0
+      );
+
+      await directPage.evaluate(async () => {
+        window.getHandyTravelKitPremiumStatus = async () => true;
+        await window.renderTripItineraryDays();
+      });
+      assert(await directPage.locator("#addDayBtn").isEnabled());
+      await directPage.click("#addDayBtn");
+      await directPage.waitForSelector("#dayPlannerModal:not([hidden])");
+      assert(await directPage.locator("#dayTitleField").isVisible());
+      assert(await directPage.locator("#dayDateField").isVisible());
+      await directPage.fill("#newDayTitle", "Museum and dinner");
+      await directPage.fill("#newDayDate", "2026-12-12");
+      await directPage.fill("#newDayNotes", "Book the evening reservation.");
+      await directPage.click("#saveDayBtn");
+      await directPage.waitForFunction(() =>
+        document.querySelectorAll("#itineraryDaysList .day-card").length === 4
+      );
+      assert.strictEqual(
+        await directPage.locator("#itineraryDaysList .day-card-title").last().textContent(),
+        "Museum and dinner"
+      );
+      await directPage.getByRole("button", { name: "Edit Day 1" }).click();
+      await directPage.waitForSelector("#dayPlannerModal:not([hidden])");
+      await directPage.fill("#newDayTitle", "Arrival day");
+      await directPage.fill("#newDayDate", "2026-12-10");
+      await directPage.fill("#newDayNotes", "Check in and rest.");
+      await directPage.click("#saveDayBtn");
+      await directPage.waitForFunction(() =>
+        document.querySelector("#itineraryDaysList .day-card-title")?.textContent === "Arrival day"
+      );
+      await directPage.waitForFunction(() =>
+        document.querySelector("#toast")?.textContent.includes("Itinerary day updated.")
+      );
+      assert.match(
+        await directPage.locator("#itineraryDaysList .day-card").first().textContent(),
+        /Check in and rest/
+      );
+      await directPage.locator("#itineraryDaysList .day-card").first().locator("[data-item-action='add']").click();
+      await directPage.waitForSelector("#itineraryItemModal:not([hidden])");
+      await directPage.fill("#itineraryItemName", "Day one museum");
+      await directPage.fill("#itineraryItemTime", "13:15");
+      await directPage.fill("#itineraryItemLocation", "Ueno Museum");
+      await directPage.fill("#itineraryItemNotes", "Tickets are booked.");
+      await directPage.click("#saveItineraryItemBtn");
+      await directPage.waitForFunction(() =>
+        document.querySelector("#itineraryDaysList .day-item-title")?.textContent === "Day one museum"
+      );
+      await directPage.locator("#itineraryDaysList .day-card").first().locator("[data-item-action='add']").click();
+      await directPage.waitForSelector("#itineraryItemModal:not([hidden])");
+      await directPage.fill("#itineraryItemName", "All-day market");
+      await directPage.click("#saveItineraryItemBtn");
+      await directPage.waitForFunction(() =>
+        document.querySelectorAll("#itineraryDaysList .day-item").length === 2
+      );
+      directPage.once("dialog", (dialog) => { void dialog.accept(); });
+      await directPage.getByRole("button", { name: "Delete Museum and dinner" }).click();
+      await directPage.waitForFunction(() =>
+        document.querySelectorAll("#itineraryDaysList .day-card").length === 3
+      );
+      await directPage.evaluate(() =>
+        window.setHandyTravelKitAccountScope("itinerary-days-isolation-test")
+      );
+      assert.deepStrictEqual(
+        await directPage.evaluate((tripId) => window.getTripItineraryDays(tripId), savedTripId),
+        [],
+        "Itinerary days should not leak into another account's storage scope."
+      );
+      await directPage.evaluate(() =>
+        window.setHandyTravelKitAccountScope(null)
+      );
+      await directPage.evaluate(async () => {
+        window.getHandyTravelKitPremiumStatus = async () => false;
+        await window.renderTripItineraryDays();
+      });
+      assert.strictEqual(await directPage.locator("#itineraryDaysList .day-card").count(), 3);
+      assert(await directPage.locator("#addDayBtn").isDisabled());
+      assert.strictEqual(await directPage.locator("#itineraryDaysList [data-day-action]").count(), 0);
       assert.match(
         await directPage.locator("#travelKitCloudStatus").textContent(),
-        /open Account to enable automatic cloud backup/
+        /Open Account to sync the signed-in account’s trips/
       );
       assert.match(await directPage.locator("#travelKitStatus").textContent(), /Tokyo getaway is saved/);
       assert(await directPage.locator("[data-travel-action]").first().isEnabled());
       assert(await directPage.locator("[data-checklist-template='essentials']").isEnabled());
+      assert.strictEqual(await directPage.locator("#travelChecklistList .travel-checklist-item").count(), 6);
+      assert.match(await directPage.locator("#travelChecklistList").textContent(), /Boarding pass/);
+      assert.strictEqual(
+        await directPage.evaluate(() =>
+          JSON.parse(localStorage.getItem("handy-travel-kit")).trips[0].checklist.length
+        ),
+        6,
+        "Checklist items added before saving should be included in the saved trip."
+      );
+      for (let index = 0; index < 6; index += 1) {
+        await directPage.locator("#travelChecklistList .travel-checklist-remove").first().click();
+      }
+      assert.strictEqual(await directPage.locator("#travelChecklistList .travel-checklist-item").count(), 0);
       assert(await directPage.locator("#tripReadiness").isVisible());
       assert.match(
         await directPage.locator("#tripReadinessCountdown").textContent(),
@@ -1864,6 +2214,12 @@ async function run() {
         await directPage.locator("#tripReadinessProgress").evaluate((progress) => progress.value),
         100
       );
+      await directPage.fill("#travelChecklistItem", "Extra medicine");
+      await directPage.click("#addTravelChecklistItem");
+      assert.strictEqual(await directPage.locator("#travelChecklistList .travel-checklist-item").count(), 13);
+      assert(await directPage.locator("#travelChecklistItem").isEnabled());
+      await directPage.getByRole("button", { name: "Remove Extra medicine" }).click();
+      assert.strictEqual(await directPage.locator("#travelChecklistList .travel-checklist-item").count(), 12);
       await directPage.click("#copyTravelChecklist");
       await directPage.waitForFunction(() => window.copiedTravelLink?.includes("[x] Passport"));
       await directPage.click("#clearTravelChecklistComplete");
@@ -1925,6 +2281,13 @@ async function run() {
       assert.match(wholeCalendarText, /BEGIN:VCALENDAR/);
       assert.match(wholeCalendarText, /SUMMARY:Flight to Tokyo/);
       assert.match(wholeCalendarText, /LOCATION:Tokyo Haneda/);
+      assert.match(wholeCalendarText, /SUMMARY:Day one museum/);
+      assert.match(wholeCalendarText, /DTSTART;TZID=Asia\/Tokyo:20261210T131500/);
+      assert.match(wholeCalendarText, /LOCATION:Ueno Museum/);
+      assert.match(wholeCalendarText, /DESCRIPTION:Day: Arrival day\\nTickets are booked\./);
+      assert.match(wholeCalendarText, /SUMMARY:All-day market/);
+      assert.match(wholeCalendarText, /DTSTART;VALUE=DATE:20261210/);
+      assert.match(wholeCalendarText, /DTEND;VALUE=DATE:20261211/);
       const eventCalendarDownload = directPage.waitForEvent("download");
       await directPage.locator("#travelTimeline .travel-timeline-calendar").click();
       const eventCalendar = await eventCalendarDownload;
@@ -1953,6 +2316,7 @@ async function run() {
       assert.match(expenseCsvText, /Train ticket/);
       assert.match(expenseCsvText, /transport/);
       await directPage.click("#printSharedTrip");
+      await directPage.waitForFunction(() => window.printCalled);
       assert.strictEqual(await directPage.evaluate(() => window.printCalled), true);
       assert.strictEqual(await directPage.locator("#printTripName").textContent(), "Tokyo getaway");
       assert.strictEqual(await directPage.locator("#printTripDestination").textContent(), "Tokyo, Japan");
@@ -1962,6 +2326,25 @@ async function run() {
       assert.match(await directPage.locator("#printTripBudget").textContent(), /955/);
       assert.strictEqual(await directPage.locator("#printTripChecklistList li").count(), 12);
       assert.strictEqual(await directPage.locator("#printTripTimeline li").count(), 1);
+      assert.strictEqual(await directPage.locator("#printTripDays > li").count(), 3);
+      assert.strictEqual(await directPage.locator("#printTripNotes").isChecked(), false);
+      assert.match(await directPage.locator("#printTripDays").textContent(), /Arrival day.*Day one museum.*Ueno Museum/);
+      assert.doesNotMatch(
+        await directPage.locator("#printTripDays").textContent(),
+        /Check in and rest|Tickets are booked/
+      );
+      assert.doesNotMatch(await directPage.locator("#printTripTimeline").textContent(), /Terminal 3/);
+      assert.strictEqual(await directPage.locator("#printTripNoteSection").evaluate((section) => section.hidden), true);
+      await directPage.check("#printTripNotes");
+      await directPage.evaluate(() => { window.printCalled = false; });
+      await directPage.click("#printSharedTrip");
+      await directPage.waitForFunction(() => window.printCalled);
+      assert.match(await directPage.locator("#printTripDays").textContent(), /Check in and rest/);
+      assert.match(await directPage.locator("#printTripDays").textContent(), /Tickets are booked/);
+      assert.match(await directPage.locator("#printTripTimeline").textContent(), /Terminal 3/);
+      assert.strictEqual(await directPage.locator("#printTripNoteSection").evaluate((section) => section.hidden), false);
+      assert.strictEqual(await directPage.locator("#printTripNote").textContent(), "https://example.test/tokyo");
+      await directPage.uncheck("#printTripNotes");
       const originalTokyoId = await directPage.evaluate(() =>
         JSON.parse(localStorage.getItem("handy-travel-kit")).activeId
       );
@@ -1985,12 +2368,14 @@ async function run() {
       await directPage.locator("#qrModal .modal-close").click();
 
       const secureShareToken = "a".repeat(32);
+      const legacySecureShareToken = "c".repeat(32);
       await directPage.route("**/account.js*", (route) => route.fulfill({
         status: 200,
         contentType: "application/javascript",
         body: `
           window.createHandySharedTripLink = async (...args) => {
             window.createdSecureTripLink = args;
+            window.secureTripCreateCount = (window.secureTripCreateCount || 0) + 1;
             return new URL("/?share=${secureShareToken}", location.origin).href;
           };
           window.revokeHandySharedTripLink = async (tripId) => {
@@ -2004,7 +2389,21 @@ async function run() {
                 v: 1, n: "Tokyo getaway", d: "Tokyo, Japan", h: "USD", c: "JPY",
                 z: "Asia/Tokyo", s: "2026-12-10", e: "2026-12-15", q: "",
                 cl: [12, 12], b: { limit: 1000, currency: "USD", spent: 45 },
-                i: [{ title: "Flight to Tokyo", dateTime: "${upcomingEventDate}", location: "Tokyo Haneda" }]
+                i: [{ title: "Flight to Tokyo", dateTime: "${upcomingEventDate}", location: "Tokyo Haneda" }],
+                days: [{
+                  title: "Arrival day", date: "2026-12-10", notes: "Hotel check-in",
+                  items: [{
+                    title: "Day one museum", time: "13:15", location: "Ueno Museum",
+                    notes: "Tickets booked. <img src=x onerror=window.__sharedTripXss=true>"
+                  }]
+                }]
+              }
+            } : token === "${legacySecureShareToken}" ? {
+              state: {
+                v: 1, n: "Older shared trip", d: "Kyoto, Japan", h: "USD", c: "JPY",
+                z: "Asia/Tokyo", s: "2026-12-10", e: "2026-12-15", q: "",
+                cl: [2, 4], b: { limit: 500, currency: "USD", spent: 20 },
+                i: []
               }
             } : null;
           };
@@ -2021,6 +2420,13 @@ async function run() {
         await directPage.evaluate(() => window.createdSecureTripLink[3]),
         7
       );
+      assert(await directPage.locator("#shareActivityNotes").isEnabled());
+      assert.strictEqual(await directPage.locator("#shareActivityNotes").isChecked(), false);
+      const privateNotesPayload = await directPage.evaluate(() => window.createdSecureTripLink[2].days);
+      const arrivalDayWithoutNotes = privateNotesPayload.find((day) => day.title === "Arrival day");
+      assert(arrivalDayWithoutNotes);
+      assert.strictEqual(arrivalDayWithoutNotes.notes, "");
+      assert.strictEqual(arrivalDayWithoutNotes.items[0].notes, "");
       await directPage.waitForFunction(() =>
         document.querySelector("#travelShareStatus").textContent.includes("created and copied")
       );
@@ -2033,6 +2439,14 @@ async function run() {
       await directPage.waitForFunction(() =>
         document.activeElement?.id === "secureTripLinkUrl"
       );
+      await directPage.check("#shareActivityNotes");
+      await directPage.click("#createSecureTripLink");
+      await directPage.waitForFunction(() => window.secureTripCreateCount === 2);
+      const sharedNotesPayload = await directPage.evaluate(() => window.createdSecureTripLink[2].days);
+      const arrivalDayWithNotes = sharedNotesPayload.find((day) => day.title === "Arrival day");
+      assert.strictEqual(arrivalDayWithNotes.notes, "Check in and rest.");
+      assert.strictEqual(arrivalDayWithNotes.items[0].notes, "Tickets are booked.");
+      assert.strictEqual(await directPage.locator("#shareActivityNotes").isChecked(), false);
       await directPage.click("#copySecureTripLink");
       await directPage.waitForFunction(() =>
         document.querySelector("#travelShareStatus").textContent === "Revocable trip link copied."
@@ -2050,6 +2464,15 @@ async function run() {
       await directPage.goto(`http://127.0.0.1:4174/?share=${secureShareToken}`, { waitUntil: "networkidle" });
       await directPage.waitForSelector("#sharedTripView:not([hidden])");
       assert.strictEqual(await directPage.locator("#sharedTripName").textContent(), "Tokyo getaway");
+      assert(await directPage.locator("#sharedTripItinerary").isVisible());
+      assert.match(await directPage.locator("#sharedTripDays").textContent(), /Arrival day.*Day one museum.*Ueno Museum/);
+      assert.match(await directPage.locator("#sharedTripDays").textContent(), /Tickets booked\. <img src=x onerror=window.__sharedTripXss=true>/);
+      assert.strictEqual(await directPage.locator("#sharedTripDays img").count(), 0);
+      assert.strictEqual(
+        await directPage.evaluate(() => window.__sharedTripXss),
+        undefined,
+        "Shared itinerary notes must be rendered as text, not executable markup."
+      );
       assert.strictEqual(
         await directPage.evaluate(() => window.loadedSecureTripToken),
         secureShareToken
@@ -2060,11 +2483,16 @@ async function run() {
       await directPage.goto("http://127.0.0.1:4174/?share=invalid", { waitUntil: "networkidle" });
       await directPage.waitForSelector("#sharedTripView:not([hidden])");
       assert.strictEqual(await directPage.locator("#sharedTripName").textContent(), "Trip link unavailable");
+      await directPage.goto(`http://127.0.0.1:4174/?share=${legacySecureShareToken}`, { waitUntil: "networkidle" });
+      await directPage.waitForSelector("#sharedTripView:not([hidden])");
+      assert.strictEqual(await directPage.locator("#sharedTripName").textContent(), "Older shared trip");
+      assert(await directPage.locator("#sharedTripItinerary").isHidden());
 
       await directPage.goto(sharedTripUrl, { waitUntil: "networkidle" });
       await directPage.waitForSelector("#sharedTripView:not([hidden])");
       assert.strictEqual(await directPage.locator("#sharedTripName").textContent(), "Tokyo getaway");
       assert.strictEqual(await directPage.locator("#sharedTripDestination").textContent(), "Tokyo, Japan");
+      assert.strictEqual(await directPage.locator("#sharedTripItinerary").count(), 0);
       assert.match(await directPage.locator("#sharedTripChecklist").textContent(), /12 of 12 complete/);
       assert.strictEqual(await directPage.locator("#sharedTripView").getByText("Train ticket").count(), 0);
       await directPage.click("#closeSharedTrip");
@@ -2149,6 +2577,75 @@ async function run() {
       );
       assert.strictEqual(migratedTravelKits.activeId, "legacy-travel-kit");
       assert.strictEqual(migratedTravelKits.trips[0].name, "Legacy trip");
+
+      await directPage.addInitScript(() => {
+        window.__travelKitPremiumForLimitTest = false;
+        window.getHandyPremiumStatusForTripLimit = async () => ({
+          verified: true,
+          isPremium: window.__travelKitPremiumForLimitTest
+        });
+      });
+      await directPage.evaluate(() => {
+        const store = JSON.parse(localStorage.getItem("handy-travel-kit"));
+        const template = store.trips[0];
+        store.trips = Array.from({ length: 10 }, (_, index) => ({
+          ...template,
+          id: `limit-test-${index}`,
+          name: `Saved trip ${index + 1}`
+        }));
+        store.activeId = "limit-test-0";
+        localStorage.setItem("handy-travel-kit", JSON.stringify(store));
+      });
+      await directPage.reload({ waitUntil: "networkidle" });
+      await directPage.click("#newTravelKit");
+      await directPage.fill("#travelKitName", "Free limit trip");
+      await directPage.fill("#travelKitDestination", "Cebu, Philippines");
+      await directPage.click("#travelKitForm [type='submit']");
+      await directPage.waitForFunction(() =>
+        document.querySelector("#travelKitStatus").textContent.includes("Free accounts can save up to 10 trips")
+      );
+      assert.strictEqual(await directPage.evaluate(() =>
+        JSON.parse(localStorage.getItem("handy-travel-kit")).trips.length
+      ), 10);
+      await directPage.reload({ waitUntil: "networkidle" });
+      await directPage.evaluate(() => { window.__travelKitPremiumForLimitTest = true; });
+      await directPage.click("#duplicateTravelKit");
+      await directPage.waitForFunction(() =>
+        JSON.parse(localStorage.getItem("handy-travel-kit")).trips.length === 11
+      );
+
+      await directPage.evaluate(() => {
+        const store = JSON.parse(localStorage.getItem("handy-travel-kit"));
+        const template = store.trips[0];
+        store.trips = Array.from({ length: 50 }, (_, index) => ({
+          ...template,
+          id: `premium-limit-test-${index}`,
+          name: `Premium saved trip ${index + 1}`
+        }));
+        store.activeId = "premium-limit-test-0";
+        localStorage.setItem("handy-travel-kit", JSON.stringify(store));
+      });
+      await directPage.reload({ waitUntil: "networkidle" });
+      await directPage.evaluate(() => { window.__travelKitPremiumForLimitTest = true; });
+      await directPage.click("#duplicateTravelKit");
+      await directPage.waitForFunction(() =>
+        document.querySelector("#travelKitStatus").textContent.includes("Premium accounts can save up to 50 trips")
+      );
+      assert.strictEqual(await directPage.evaluate(() =>
+        JSON.parse(localStorage.getItem("handy-travel-kit")).trips.length
+      ), 50);
+      await directPage.evaluate(() => { window.__travelKitPremiumForLimitTest = false; });
+      await directPage.reload({ waitUntil: "networkidle" });
+      assert.strictEqual(await directPage.evaluate(() =>
+        JSON.parse(localStorage.getItem("handy-travel-kit")).trips.length
+      ), 50);
+      await directPage.click("#duplicateTravelKit");
+      await directPage.waitForFunction(() =>
+        document.querySelector("#travelKitStatus").textContent.includes("Free accounts can save up to 10 trips")
+      );
+      assert.strictEqual(await directPage.evaluate(() =>
+        JSON.parse(localStorage.getItem("handy-travel-kit")).trips.length
+      ), 50);
     } finally {
       await directLinkContext.close();
     }
@@ -2163,6 +2660,7 @@ async function run() {
       CHF: 0.9,
       CNY: 7,
       INR: 80,
+      PHP: 58,
       SGD: 1.3,
       AED: 3.6,
       NZD: 1.6
@@ -2266,6 +2764,18 @@ async function run() {
         return JSON.stringify(window.readSettingsBackupData());
       }, exportedBackup.data),
       JSON.stringify(exportedBackup.data)
+    );
+    const legacyRates = { ...backupRates };
+    delete legacyRates.PHP;
+    assert.deepStrictEqual(
+      await page.evaluate((rates) => window.validateSettingsBackupData({
+        "handy-currency-live-rates": { rates, updatedAt: "2026-11-22T01:00:00Z" }
+      })["handy-currency-live-rates"], legacyRates),
+      {
+        rates: { ...legacyRates, PHP: 57 },
+        updatedAt: "2026-11-22T01:00:00Z",
+        phpUsesReferenceRate: true
+      }
     );
     await page.evaluate(() => {
       window.__handyAccountTestUpserts = 0;
@@ -2601,6 +3111,10 @@ async function run() {
     assert.strictEqual(await page.locator("#accountAuthStatus").textContent(), "The passwords do not match.");
     assert.strictEqual(await page.evaluate(() => window.__handyAccountSignUpCalls), 0);
     await page.fill("#accountConfirmPassword", "correct-horse-123");
+    page.once("dialog", async (dialog) => {
+      assert.match(dialog.message(), /Import 2 saved trips from this device into this account/);
+      await dialog.accept();
+    });
     await page.click("#accountSubmit");
     await page.waitForSelector("#accountSignedInView:not([hidden])");
     assert.strictEqual(await page.evaluate(() => window.__handyAccountSignUpCalls), 1);
@@ -2648,7 +3162,7 @@ async function run() {
     );
     assert.match(await page.locator("#accountSyncEncryptionStatus").textContent(), /15 minutes|Try again/);
     assert.match(await page.locator("#accountSyncSettings").textContent(), /trips/i);
-    assert.match(await page.locator("#accountSignedInView").textContent(), /stay available on this device/);
+    assert.match(await page.locator("#accountSignedInView").textContent(), /saved on this device/);
     const cloudAttemptsBeforeRetry = await page.evaluate(() => {
       window.__handyCloudReadFailuresRemaining = 1;
       window.__handyCloudStateOverride = {
@@ -2692,7 +3206,7 @@ async function run() {
     await page.evaluate(() => {
       window.__handyCloudReadError = false;
       window.__originalConflictTestState = window.readSettingsBackupData();
-      window.localStorage.setItem("handy-travel-kit", JSON.stringify({
+      window.localStorage.setItem("handy-travel-kit:account:test-user", JSON.stringify({
         activeId: "device-trip",
         trips: [{
           id: "device-trip",
@@ -3636,6 +4150,9 @@ async function run() {
       });
     });
     assert.strictEqual(await page.evaluate(() => window.isHandyPremium()), false, "Free user is not premium");
+    assert.strictEqual(await page.locator("#accountProTitle").textContent(), "Handy Premium");
+    assert.match(await page.locator(".account-plan-benefits").textContent(), /Up to 50 saved trips/);
+    assert.match(await page.locator(".account-plan-benefits").textContent(), /Automatic cloud backup/);
     assert.strictEqual(
       await page.evaluate(() => typeof window.__handySetPremiumForTesting),
       "undefined",
@@ -3646,8 +4163,7 @@ async function run() {
     assert(await page.locator("#accountProUpgradeSection button").isDisabled());
 
     const revokedSessionPage = await context.newPage();
-    await revokedSessionPage.goto("http://127.0.0.1:4174/");
-    await revokedSessionPage.evaluate(() => {
+    await revokedSessionPage.addInitScript(() => {
       const issuedAt = Math.floor(Date.now() / 1000) - 300;
       const payload = btoa(JSON.stringify({ iat: issuedAt }))
         .replace(/\+/g, "-")
@@ -3714,6 +4230,7 @@ async function run() {
         })
       };
     });
+    await revokedSessionPage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
     await revokedSessionPage.locator("#accountButton").click({ force: true });
     await revokedSessionPage.waitForFunction(() =>
       window.__revocationScopes.includes("local")

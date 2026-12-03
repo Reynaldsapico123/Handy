@@ -1,0 +1,25 @@
+<div class="tool-modal color-modal" id="colorModal" role="dialog" aria-modal="true" aria-labelledby="colorTitle" hidden>
+  <div class="modal-backdrop" data-close-color></div>
+  <section class="color-panel">
+    <header class="color-header">
+      <div>
+        <p class="section-kicker">EVERYDAY TOOL</p>
+        <h2 id="colorTitle">Color Converter</h2>
+      </div>
+      <button class="modal-close" type="button" data-close-color aria-label="Close Color Converter">×</button>
+    </header>
+    <p class="color-description">Enter a 6-digit HEX color to see its RGB, HSL, and CMYK values.</p>
+    <label class="color-input-label" for="hexInput">HEX color</label>
+    <div class="color-input-row">
+      <input id="hexInput" type="text" value="#7559e8" maxlength="7" autocomplete="off" spellcheck="false" aria-describedby="colorStatus">
+      <span class="color-swatch" id="colorSwatch" role="img" aria-label="Color preview"></span>
+    </div>
+    <p class="color-status" id="colorStatus" role="status" aria-live="polite"></p>
+    <dl class="color-results">
+      <div><dt>RGB</dt><dd id="rgbOutput"></dd></div>
+      <div><dt>HSL</dt><dd id="hslOutput"></dd></div>
+      <div><dt>CMYK</dt><dd id="cmykOutput"></dd></div>
+    </dl>
+    <button class="color-copy" type="button" id="copyColor">Copy HEX</button>
+  </section>
+</div>

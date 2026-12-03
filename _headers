@@ -1,5 +1,5 @@
 /*
-  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://open.er-api.com https://llpdsgvnhggzydbhvjjm.supabase.co; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://open.er-api.com https://llpdsgvnhggzydbhvjjm.supabase.co https://api.paymongo.com; media-src 'self' blob:; worker-src 'self' blob:; manifest-src 'self'
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin
@@ -15,6 +15,27 @@
   Cache-Control: public, max-age=31536000, immutable
 
 /modal-accessibility.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/account.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/itinerary-notes.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/trip-sharing-itinerary.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/trip-print.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/tool-page-runtime.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/password-generator.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/color-converter.js
   Cache-Control: public, max-age=31536000, immutable
 
 /calculator.js

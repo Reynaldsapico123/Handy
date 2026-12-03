@@ -28,7 +28,9 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
     }
     const pagePath = requestPath === "/" ? "/index.html" : requestPath;
     const requestedPath = path.extname(pagePath) ? pagePath : `${pagePath}.html`;
-    const filePath = path.resolve(root, `.${requestedPath}`);
+    const filePath = requestPath !== "/" && requestPath.endsWith("/")
+      ? path.resolve(root, "dist", `.${requestPath}`, "index.html")
+      : path.resolve(root, `.${requestedPath}`);
     if (!filePath.startsWith(`${root}${path.sep}`)) {
       response.writeHead(403);
       response.end("Forbidden");

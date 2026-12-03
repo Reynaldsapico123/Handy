@@ -41,7 +41,7 @@ async function run() {
             time_last_update_utc: "2026-11-24T00:00:00Z",
             rates: {
               USD: 1, EUR: 0.75, GBP: 0.8, JPY: 150, AUD: 1.5, CAD: 1.3,
-              CHF: 0.9, CNY: 7, INR: 80, SGD: 1.3, AED: 3.6, NZD: 1.6
+              CHF: 0.9, CNY: 7, INR: 80, PHP: 58, SGD: 1.3, AED: 3.6, NZD: 1.6
             }
           })
         })
@@ -109,6 +109,19 @@ async function run() {
           readiness: "timer"
         },
         {
+          name: "Password Generator",
+          selector: '#toolGrid button[aria-label="Open Password Generator"]',
+          modal: "#passwordModal",
+          readiness: "password",
+          premium: true
+        },
+        {
+          name: "Color Converter",
+          selector: '#toolGrid button[aria-label="Open Color Converter"]',
+          modal: "#colorModal",
+          readiness: "color"
+        },
+        {
           name: "QR scanner",
           selector: "#qrScanShortcut",
           modal: "#qrModal",
@@ -130,6 +143,7 @@ async function run() {
           if (!button) throw new Error(`Could not find the ${selector} tool button.`);
           button.addEventListener("pointerdown", () => performance.mark(markerName), { once: true });
         }, { selector: tool.selector, markerName: marker });
+        if (tool.premium) await page.evaluate(() => { window.isHandyPremium = () => true; });
         await page.locator(tool.selector).tap();
         await page.waitForFunction((readiness) => {
           const visible = (selector) => {
@@ -172,6 +186,16 @@ async function run() {
             return visible("#timerModal")
               && Boolean(startButton && !startButton.disabled)
               && timerLabel.startsWith("Timer ");
+          }
+          if (readiness === "password") {
+            return visible("#passwordModal")
+              && Boolean(document.querySelector("#generatePassword"))
+              && Boolean(document.querySelector("#passwordLength"));
+          }
+          if (readiness === "color") {
+            return visible("#colorModal")
+              && document.querySelector("#rgbOutput")?.textContent === "117, 89, 232"
+              && !document.querySelector("#copyColor").disabled;
           }
           if (readiness === "guides") {
             return visible("#guidesModal")

@@ -109,6 +109,19 @@
   const accountPlanBadge = document.querySelector("#accountPlanBadge");
   const accountProCheckout = document.querySelector("#accountProCheckout");
   const accountProCheckoutStatus = document.querySelector("#accountProCheckoutStatus");
+  const accountCheckoutHandoff = document.querySelector("#accountCheckoutHandoff");
+  const accountCheckoutProvider = document.querySelector("#accountCheckoutProvider");
+  const accountCheckoutHandoffMessage = document.querySelector("#accountCheckoutHandoffMessage");
+  const accountPaymongoDetails = document.querySelector("#accountPaymongoDetails");
+  const accountPremiumPaymentOption = document.querySelector("#accountPremiumPaymentOption");
+  const accountBillingFirstName = document.querySelector("#accountBillingFirstName");
+  const accountBillingLastName = document.querySelector("#accountBillingLastName");
+  const accountBillingPhone = document.querySelector("#accountBillingPhone");
+  const accountCardDetails = document.querySelector("#accountCardDetails");
+  const accountCardNumber = document.querySelector("#accountCardNumber");
+  const accountCardExpiryMonth = document.querySelector("#accountCardExpiryMonth");
+  const accountCardExpiryYear = document.querySelector("#accountCardExpiryYear");
+  const accountCardCvc = document.querySelector("#accountCardCvc");
   const accountSignOutButton = document.querySelector("#accountSignOut");
   const accountSyncButton = document.querySelector("#accountSyncSettings");
   const accountRemoteChangeNotice = document.querySelector("#accountRemoteChangeNotice");
@@ -159,6 +172,8 @@
   let pendingConflictChoice = null;
   let syncUndoAvailable = false;
   let billingAvailable = false;
+  let billingProvider = null;
+  let paymongoPublicKey = null;
   const checkoutReturnPending = new URLSearchParams(window.location.search).get("billing") === "return";
   const settingGroupNames = {
     "handy-favorite-tools": "Favorite tools",
@@ -318,6 +333,7 @@
       input.disabled = busy;
     });
     if (accountProCheckout) accountProCheckout.disabled = busy || !billingAvailable;
+    updatePaymongoPaymentFields();
     if (accountEncryptHistoryButton) {
       accountEncryptHistoryButton.disabled = busy || !syncEncryptionEnabled || !syncEncryptionKey;
     }
@@ -1431,9 +1447,9 @@
     const syncModeText = document.querySelector("#accountSyncModeText");
     if (syncModeText) {
       if (premium) {
-        syncModeText.textContent = "Handy Pro is active. Saved trip changes back up automatically.";
+        syncModeText.textContent = "Premium automatically backs up saved trips and supported settings when you’re signed in.";
       } else {
-        syncModeText.textContent = "Your trips and settings stay available on this device. Use Sync settings & trips to back them up to your account.";
+        syncModeText.textContent = "Your trips and settings are saved on this device. Use Sync settings & trips to back them up to your account.";
       }
     }
     void loadBillingAvailability();
@@ -1777,6 +1793,7 @@
   }
   function updateProUI() {
     if (!accountProStatusText) return;
+    const syncModeText = document.querySelector("#accountSyncModeText");
     if (premium) {
       const tierName = premiumTier === "lifetime"
         ? "Lifetime"
@@ -1786,6 +1803,9 @@
             ? "Monthly"
             : "Active";
       accountProStatusText.textContent = `${tierName} Premium is active on your account.`;
+      if (syncModeText) {
+        syncModeText.textContent = "Premium automatically backs up saved trips and supported settings when you’re signed in.";
+      }
       if (accountProUpgradeSection) accountProUpgradeSection.hidden = true;
       if (accountPlanBadge) {
         accountPlanBadge.textContent = "PREMIUM";
@@ -1793,6 +1813,9 @@
       }
     } else {
       accountProStatusText.textContent = "You’re using Handy for free. No subscription is active.";
+      if (syncModeText) {
+        syncModeText.textContent = "Your trips and settings are saved on this device. Use Sync settings & trips to back them up to your account.";
+      }
       if (accountProUpgradeSection) accountProUpgradeSection.hidden = false;
       if (accountPlanBadge) {
         accountPlanBadge.textContent = "FREE";
@@ -1804,13 +1827,17 @@
   async function loadBillingAvailability() {
     if (!accountProCheckout || !user || premium) {
       billingAvailable = false;
+      billingProvider = null;
+      paymongoPublicKey = null;
       if (accountProCheckout) accountProCheckout.disabled = true;
+      if (accountCheckoutHandoff) accountCheckoutHandoff.hidden = true;
+      if (accountPaymongoDetails) accountPaymongoDetails.hidden = true;
       return;
     }
 
     const requestedUserId = user.id;
     accountProCheckout.disabled = true;
-    accountProCheckout.textContent = "Checking secure checkout…";
+    accountProCheckout.textContent = "Checking checkout availability…";
     setStatus(
       accountProCheckoutStatus,
       checkoutReturnPending
@@ -1819,35 +1846,72 @@
     );
 
     try {
-      const response = await fetch("/api/billing/gumroad-status", {
+      const paymongoResponse = await fetch("/api/billing/paymongo-status", {
         headers: { Accept: "application/json" }
       });
-      if (!response.ok) throw new Error(`Billing status returned HTTP ${response.status}.`);
-      const result = await response.json();
-      if (typeof result?.available !== "boolean") {
-        throw new Error("Billing status returned an invalid response.");
+      if (!paymongoResponse.ok) {
+        throw new Error(`PayMongo status returned HTTP ${paymongoResponse.status}.`);
       }
-      if (user?.id !== requestedUserId) return;
+      const paymongoStatus = await paymongoResponse.json();
+      if (
+        typeof paymongoStatus?.available !== "boolean"
+        || (paymongoStatus.available && typeof paymongoStatus.publicKey !== "string")
+      ) {
+        throw new Error("PayMongo status returned an invalid response.");
+      }
 
-      billingAvailable = result.available;
+      if (user?.id !== requestedUserId) return;
+      if (paymongoStatus.available) {
+        billingAvailable = true;
+        billingProvider = "paymongo";
+        paymongoPublicKey = paymongoStatus.publicKey;
+      } else {
+        const gumroadResponse = await fetch("/api/billing/gumroad-status", {
+          headers: { Accept: "application/json" }
+        });
+        if (!gumroadResponse.ok) {
+          throw new Error(`Billing status returned HTTP ${gumroadResponse.status}.`);
+        }
+        const gumroadStatus = await gumroadResponse.json();
+        if (typeof gumroadStatus?.available !== "boolean") {
+          throw new Error("Billing status returned an invalid response.");
+        }
+        billingAvailable = gumroadStatus.available;
+        billingProvider = gumroadStatus.available ? "gumroad" : null;
+        paymongoPublicKey = null;
+      }
+
       accountProCheckout.disabled = isBusy || !billingAvailable;
+      updateCheckoutHandoff();
+      if (accountPaymongoDetails) {
+        accountPaymongoDetails.hidden = billingProvider !== "paymongo";
+        updatePaymongoPaymentFields();
+      }
       accountProCheckout.textContent = billingAvailable
-        ? "Continue to secure checkout"
-        : "Premium plans coming soon";
+        ? billingProvider === "gumroad"
+          ? "Continue to Gumroad"
+          : "Continue to PayMongo test checkout"
+        : "Checkout unavailable";
       if (!checkoutReturnPending) {
         setStatus(
           accountProCheckoutStatus,
-          billingAvailable
-            ? "Secure checkout is ready. You’ll be redirected to Gumroad."
-            : "Premium plans and secure checkout are not configured yet."
+          billingProvider === "paymongo"
+            ? "PayMongo test checkout is ready. Test payments do not charge real money."
+            : billingProvider === "gumroad"
+              ? "You’ll continue to Gumroad. Confirm the price and payment options there before purchasing."
+            : "Secure checkout is not available yet."
         );
       }
     } catch (error) {
       console.warn("Could not check Premium checkout availability.", error);
       if (user?.id !== requestedUserId) return;
       billingAvailable = false;
+      billingProvider = null;
+      paymongoPublicKey = null;
+      if (accountCheckoutHandoff) accountCheckoutHandoff.hidden = true;
+      if (accountPaymongoDetails) accountPaymongoDetails.hidden = true;
       accountProCheckout.disabled = true;
-      accountProCheckout.textContent = "Premium plans coming soon";
+      accountProCheckout.textContent = "Checkout unavailable";
       setStatus(
         accountProCheckoutStatus,
         checkoutReturnPending
@@ -1858,8 +1922,138 @@
     }
   }
 
+  function updateCheckoutHandoff() {
+    if (!accountCheckoutHandoff || !accountCheckoutProvider || !accountCheckoutHandoffMessage) return;
+
+    const handoff = billingProvider === "gumroad"
+      ? {
+        provider: "Gumroad",
+        message: "Gumroad handles checkout and payment. Confirm the final price and available payment methods there. Use your verified Handy email; Handy does not collect your card details."
+      }
+      : billingProvider === "paymongo"
+        ? {
+          provider: "PayMongo test mode",
+          message: "Choose a test payment method below. Test payments do not charge real money; never enter real card details."
+        }
+        : null;
+
+    accountCheckoutHandoff.hidden = !billingAvailable || !handoff;
+    if (!handoff) return;
+    accountCheckoutProvider.textContent = handoff.provider;
+    accountCheckoutHandoffMessage.textContent = handoff.message;
+  }
+
+  function updatePaymongoPaymentFields() {
+    if (!accountPaymongoDetails) return;
+    const showCardFields = billingProvider === "paymongo"
+      && accountPremiumPaymentOption?.value === "subscription-card";
+    if (accountCardDetails) accountCardDetails.hidden = !showCardFields;
+    [accountCardNumber, accountCardExpiryMonth, accountCardExpiryYear, accountCardCvc]
+      .forEach((input) => {
+        if (input) {
+          input.required = showCardFields;
+          input.disabled = isBusy || billingProvider !== "paymongo";
+        }
+      });
+    [accountPremiumPaymentOption, accountBillingFirstName, accountBillingLastName, accountBillingPhone]
+      .forEach((input) => {
+        if (input) input.disabled = isBusy || billingProvider !== "paymongo";
+      });
+  }
+
+  async function createPaymongoPaymentMethod(paymentMethod, checkout, billingDetails) {
+    const billing = {
+      name: checkout.customer.name,
+      email: checkout.customer.email,
+      ...(checkout.customer.phone ? { phone: checkout.customer.phone } : {})
+    };
+    const attributes = { type: paymentMethod, billing };
+    if (paymentMethod === "card") {
+      attributes.details = {
+        card_number: billingDetails.card.number,
+        exp_month: billingDetails.card.expiryMonth,
+        exp_year: billingDetails.card.expiryYear,
+        cvc: billingDetails.card.cvc
+      };
+    }
+
+    let response;
+    try {
+      response = await fetch("https://api.paymongo.com/v1/payment_methods", {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Basic ${btoa(`${checkout.publicKey}:`)}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ data: { attributes } })
+      });
+    } catch (error) {
+      console.error("Could not send payment details to PayMongo.", error);
+      throw new Error("PayMongo could not receive the payment details. Please try again.");
+    }
+
+    let result;
+    try {
+      result = await response.json();
+    } catch {
+      throw new Error("PayMongo returned an invalid payment-method response.");
+    }
+    if (!response.ok || typeof result?.data?.id !== "string") {
+      throw new Error("PayMongo could not authorize this payment method. Check the details or try another method.");
+    }
+    return result.data.id;
+  }
+
   async function startPremiumCheckout() {
     if (!billingAvailable || isBusy) return;
+    let selectedPayment = null;
+    let billingDetails = null;
+    if (billingProvider === "paymongo") {
+      if (!accountPaymongoDetails || !accountPremiumPaymentOption) {
+        setStatus(accountProCheckoutStatus, "Secure checkout is not available. Please try again later.", true);
+        return;
+      }
+
+      selectedPayment = {
+        "subscription-card": { flow: "subscription", paymentMethod: "card" },
+        "subscription-maya": { flow: "subscription", paymentMethod: "paymaya" },
+        "gcash-30-days": { flow: "gcash", paymentMethod: "gcash" }
+      }[accountPremiumPaymentOption.value];
+      if (!selectedPayment) {
+        setStatus(accountProCheckoutStatus, "Select an available payment option.", true);
+        return;
+      }
+      const requiredInputs = [
+        accountBillingFirstName,
+        accountBillingLastName,
+        accountBillingPhone,
+        ...(selectedPayment.paymentMethod === "card"
+          ? [accountCardNumber, accountCardExpiryMonth, accountCardExpiryYear, accountCardCvc]
+          : [])
+      ].filter(Boolean);
+      const invalidInput = requiredInputs.find((input) => !input.checkValidity());
+      if (invalidInput) {
+        invalidInput.reportValidity();
+        return;
+      }
+      billingDetails = {
+        firstName: accountBillingFirstName.value.trim(),
+        lastName: accountBillingLastName.value.trim(),
+        phone: accountBillingPhone.value.replace(/\s+/g, ""),
+        ...(selectedPayment.paymentMethod === "card"
+          ? {
+            card: {
+              number: accountCardNumber.value.replace(/\s+/g, ""),
+              expiryMonth: Number(accountCardExpiryMonth.value),
+              expiryYear: Number(accountCardExpiryYear.value),
+              cvc: accountCardCvc.value
+            }
+          }
+          : {})
+      };
+    }
+
     setBusy(true);
     setStatus(accountProCheckoutStatus, "Starting secure checkout…");
     try {
@@ -1869,14 +2063,45 @@
       const accessToken = data.session?.access_token;
       if (!accessToken) throw new Error("Your sign-in has expired. Sign in again to continue.");
 
-      const response = await fetch("/api/billing/gumroad-checkout", {
+      if (billingProvider === "gumroad") {
+        const gumroadResponse = await fetch("/api/billing/gumroad-checkout", {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${accessToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ plan: "monthly" })
+        });
+        const gumroadResult = await gumroadResponse.json();
+        if (!gumroadResponse.ok) {
+          if (gumroadResponse.status === 503) billingAvailable = false;
+          throw new Error(gumroadResult?.error || "Secure checkout could not be started.");
+        }
+        if (typeof gumroadResult?.checkoutUrl !== "string") {
+          throw new Error("Secure checkout returned an invalid destination.");
+        }
+        window.location.assign(gumroadResult.checkoutUrl);
+        return;
+      }
+
+      if (billingProvider !== "paymongo" || !accountPaymongoDetails) {
+        throw new Error("Secure checkout is not available. Please try again later.");
+      }
+
+      const response = await fetch("/api/billing/paymongo-checkout", {
         method: "POST",
         headers: {
           Accept: "application/json",
           Authorization: `Bearer ${accessToken}`,
           "Content-Type": "application/json"
         },
-        body: JSON.stringify({ plan: "monthly" })
+        body: JSON.stringify({
+          ...selectedPayment,
+          firstName: billingDetails.firstName,
+          lastName: billingDetails.lastName,
+          phone: billingDetails.phone
+        })
       });
       let result;
       try {
@@ -1888,14 +2113,84 @@
         if (response.status === 503) billingAvailable = false;
         throw new Error(result?.error || "Secure checkout could not be started.");
       }
-      if (typeof result?.checkoutUrl !== "string") {
-        throw new Error("Secure checkout returned an invalid destination.");
+      if (
+        typeof result?.paymentIntentId !== "string"
+        || typeof result?.clientKey !== "string"
+        || result?.publicKey !== paymongoPublicKey
+        || result?.flow !== selectedPayment.flow
+        || typeof result?.returnUrl !== "string"
+        || !result?.customer
+      ) {
+        throw new Error("PayMongo returned invalid checkout details.");
       }
-      window.location.assign(result.checkoutUrl);
+
+      const returnUrl = new URL(result.returnUrl);
+      if (
+        returnUrl.origin !== window.location.origin
+        || returnUrl.pathname !== "/"
+        || returnUrl.searchParams.get("billing") !== "return"
+      ) {
+        throw new Error("PayMongo returned an invalid return destination.");
+      }
+
+      const paymentMethodId = await createPaymongoPaymentMethod(
+        selectedPayment.paymentMethod,
+        result,
+        billingDetails
+      );
+      const attachResponse = await fetch(
+        `https://api.paymongo.com/v1/payment_intents/${encodeURIComponent(result.paymentIntentId)}/attach`,
+        {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Basic ${btoa(`${result.publicKey}:`)}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            data: {
+              attributes: {
+                payment_method: paymentMethodId,
+                client_key: result.clientKey,
+                return_url: returnUrl.href
+              }
+            }
+          })
+        }
+      );
+      let attachResult;
+      try {
+        attachResult = await attachResponse.json();
+      } catch {
+        throw new Error("PayMongo returned an invalid payment response.");
+      }
+      if (!attachResponse.ok || typeof attachResult?.data?.attributes?.status !== "string") {
+        throw new Error("PayMongo could not process this payment. Please try again.");
+      }
+
+      const intentAttributes = attachResult.data.attributes;
+      if (intentAttributes.status === "awaiting_next_action") {
+        const redirectUrl = intentAttributes.next_action?.redirect?.url;
+        if (typeof redirectUrl !== "string" || new URL(redirectUrl).protocol !== "https:") {
+          throw new Error("PayMongo returned an invalid payment redirect.");
+        }
+        window.location.assign(redirectUrl);
+      } else if (intentAttributes.status === "succeeded" || intentAttributes.status === "processing") {
+        setStatus(
+          accountProCheckoutStatus,
+          "Payment is processing. Handy Premium activates only after PayMongo confirms it; refresh your Premium status in a moment."
+        );
+      } else {
+        throw new Error("Payment was not completed. Check the payment details and try again.");
+      }
     } catch (error) {
       console.error("Could not start Handy Premium checkout.", error);
       setStatus(accountProCheckoutStatus, error.message || "Secure checkout could not be started.", true);
     } finally {
+      if (accountCardNumber) accountCardNumber.value = "";
+      if (accountCardExpiryMonth) accountCardExpiryMonth.value = "";
+      if (accountCardExpiryYear) accountCardExpiryYear.value = "";
+      if (accountCardCvc) accountCardCvc.value = "";
       setBusy(false);
     }
   }
@@ -1917,7 +2212,9 @@
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
     });
     client.auth.onAuthStateChange((event, session) => {
-      user = session?.user || null;
+      const nextUser = session?.user || null;
+      window.setHandyTravelKitAccountScope?.(nextUser?.id || null);
+      user = nextUser;
       if (!user) {
         pendingMfaContinuation = null;
         pendingMfaPreviousViewWasSignedIn = false;
@@ -1957,6 +2254,7 @@
     const { data, error } = await client.auth.getSession();
     if (error) throw error;
     user = data.session?.user || null;
+    window.setHandyTravelKitAccountScope?.(user?.id || null);
     if (!user || user.id !== premiumUserId) {
       premium = false;
       premiumTier = "free";
@@ -1974,6 +2272,20 @@
 
   window.isHandyPremium = function () {
     return Boolean(premium);
+  };
+
+  window.getHandyPremiumStatusForTripLimit = async function () {
+    await loadClient();
+    await getCurrentUser();
+    if (!user) return { verified: true, isPremium: false };
+
+    const userId = user.id;
+    await loadProfile();
+    const verified = premiumUserId === userId;
+    return {
+      verified,
+      isPremium: verified && premium
+    };
   };
 
   window.createHandySharedTripLink = async function (
@@ -3818,6 +4130,9 @@
         : "Syncing saved trips and settings…"
     );
     try {
+      if (typeof window.prepareHandyTravelKitAccountScope === "function") {
+        await window.prepareHandyTravelKitAccountScope(user.id);
+      }
       await syncState({ automatic: pendingTravelKitAutoSync });
     } catch (error) {
       console.error("Automatic Handy sync after sign-in failed.", error);
@@ -3991,6 +4306,7 @@
       const { error } = await client.auth.signOut({ scope });
       if (error) throw error;
       user = null;
+      window.setHandyTravelKitAccountScope?.(null);
       pendingMfaContinuation = null;
       pendingMfaPreviousViewWasSignedIn = false;
       pendingMfaEnrollmentFactorId = null;
@@ -4038,7 +4354,7 @@
       } else if (!accountProStatusText?.dataset.state) {
         setStatus(
           accountProStatusText,
-          "No active Gumroad membership was found for this account.",
+          "No active Premium subscription or 30-day pass was found for this account.",
           true
         );
       }
@@ -4061,6 +4377,7 @@
         throw new Error("Billing status returned an invalid response.");
       }
 
+      let entitlement = null;
       if (billingStatus.available) {
         const { data: sessionData, error: sessionError } = await client.auth.getSession();
         if (sessionError) throw sessionError;
@@ -4080,16 +4397,62 @@
           throw new Error(`Premium status could not be verified (HTTP ${entitlementResponse.status}).`);
         }
 
-        const entitlement = await entitlementResponse.json();
-        if (typeof entitlement?.available !== "boolean" || !entitlement.available) {
+        const gumroadEntitlement = await entitlementResponse.json();
+        if (typeof gumroadEntitlement?.available !== "boolean" || !gumroadEntitlement.available) {
           throw new Error("Premium status returned an invalid response.");
         }
         if (
-          typeof entitlement.isPremium !== "boolean"
-          || typeof entitlement.premiumTier !== "string"
+          typeof gumroadEntitlement.isPremium !== "boolean"
+          || typeof gumroadEntitlement.premiumTier !== "string"
         ) {
           throw new Error("Premium status returned an invalid response.");
         }
+        entitlement = {
+          isPremium: gumroadEntitlement.isPremium,
+          premiumTier: gumroadEntitlement.premiumTier
+        };
+      }
+
+      const paymongoStatusResponse = await fetch("/api/billing/paymongo-status", {
+        headers: { Accept: "application/json" }
+      });
+      if (!paymongoStatusResponse.ok) {
+        throw new Error(`PayMongo status returned HTTP ${paymongoStatusResponse.status}.`);
+      }
+      const paymongoStatus = await paymongoStatusResponse.json();
+      if (typeof paymongoStatus?.available !== "boolean") {
+        throw new Error("PayMongo status returned an invalid response.");
+      }
+
+      if (paymongoStatus.available) {
+        const { data: sessionData, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        const accessToken = sessionData.session?.access_token;
+        if (!accessToken) {
+          throw new Error("Your sign-in has expired. Sign in again to verify Premium status.");
+        }
+
+        const paymongoEntitlementResponse = await fetch("/api/billing/paymongo-entitlement", {
+          method: "POST",
+          headers: {
+            Accept: "application/json",
+            Authorization: `Bearer ${accessToken}`
+          }
+        });
+        if (!paymongoEntitlementResponse.ok) {
+          throw new Error(`Premium status could not be verified (HTTP ${paymongoEntitlementResponse.status}).`);
+        }
+        const paymongoEntitlement = await paymongoEntitlementResponse.json();
+        if (
+          typeof paymongoEntitlement?.isPremium !== "boolean"
+          || typeof paymongoEntitlement?.premiumTier !== "string"
+        ) {
+          throw new Error("Premium status returned an invalid response.");
+        }
+        entitlement = paymongoEntitlement;
+      }
+
+      if (entitlement) {
         premium = entitlement.isPremium;
         premiumTier = premium ? entitlement.premiumTier : "free";
         premiumUserId = user.id;
@@ -4294,6 +4657,7 @@
   accountHistoryLoadButton.addEventListener("click", loadCloudStateHistory);
   accountEncryptHistoryButton?.addEventListener("click", encryptLegacyCloudStateHistory);
   accountProCheckout?.addEventListener("click", startPremiumCheckout);
+  accountPremiumPaymentOption?.addEventListener("change", updatePaymongoPaymentFields);
   accountRefreshSubscription?.addEventListener("click", refreshPremiumStatus);
   accountClearSyncAudit?.addEventListener("click", () => {
     try {

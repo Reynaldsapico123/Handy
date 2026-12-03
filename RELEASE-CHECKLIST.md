@@ -35,7 +35,7 @@ Versioned JavaScript and CSS assets are cached for one year; HTML and `/sw.js` r
 
 ## Latest release
 
-Run `npm run deploy:cloudflare` to build, deploy, and record the Cloudflare URL.
+Run `npm run deploy:cloudflare` to build, deploy to the `preview-local` Cloudflare Pages branch, and verify that preview URL. This local command never deploys to `main`; use `HANDY_DEPLOY_BRANCH` only for another non-production branch name.
 Run `npm run smoke:cloudflare` to verify the recorded deployment.
 Confirm the deployed smoke test reports no Content Security Policy violations.
 
@@ -64,3 +64,16 @@ Before deploying:
 - Confirm privacy/clear-data action preserves unrelated browser storage.
 - Deploy `dist/` to Cloudflare Pages.
 - On the deployed URL, repeat the smoke checks once and verify asset URLs use local versioned files.
+
+## Pending-change release scope
+
+The current working tree contains several independent changes. Keep the candidate release focused on the shared UI/accessibility and existing-tool fixes plus their corresponding tests and reviewed visual baselines. Do not bundle unrelated standalone tools or travel-planning changes into that release; review those as separate feature changes with their own acceptance checks.
+
+PayMongo is a separate billing release and is **not ready to ship** until all of these are complete:
+
+- Apply `migrations/014_paymongo_billing.sql` in the intended Supabase project after reviewing it against the live schema.
+- Configure the Cloudflare **Preview** environment with PayMongo test keys, test webhook secret, test plan ID, the required Supabase variables, and the existing `GUMROAD_PRODUCT_ID`. Do not copy test credentials into Production settings.
+- Verify the preview reports PayMongo available and complete the test-mode checkout/webhook cases in `PAYMONGO_SETUP.md`.
+- Only then decide whether PayMongo belongs in a later production release. Migration and Cloudflare configuration are external prerequisites and are not performed by the local preview deploy command.
+
+The GitHub workflow still promotes a release to `main` automatically after its preview checks pass. The local `npm run deploy:cloudflare` path is preview-only; do not push a production release until the candidate scope, external prerequisites, and preview results have been reviewed.

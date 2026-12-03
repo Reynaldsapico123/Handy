@@ -1,5 +1,9 @@
 window.handyToolInitialization = new Map();
 
+if (new URLSearchParams(window.location.search).has("embed")) {
+  document.body.classList.add("handy-embedded-app");
+}
+
 const themeToggle = document.querySelector("#themeToggle");
 const searchForm = document.querySelector("#searchForm");
 const searchInput = document.querySelector("#searchInput");
@@ -50,6 +54,7 @@ const backupFormat = "handy-settings-backup";
 const lastRestoreUndoKey = "handy-last-restore-undo";
 const restoreUndoRetentionMs = 7 * 24 * 60 * 60 * 1000;
 const travelKitStorageKey = "handy-travel-kit";
+const travelKitAccountStoragePrefix = `${travelKitStorageKey}:account:`;
 const backupKeys = [
   favoritesKey,
   recentKey,
@@ -111,7 +116,9 @@ const toolLinks = {
   "world-clock": { opener: "openWorldClock", script: "world-clock.js", styles: ["world-clock.css"], modal: "#worldClockModal", name: "World Clock" },
   currency: { opener: "openCurrency", script: "currency.js", styles: ["currency.css"], modal: "#currencyModal", name: "Currency Exchange" },
   qr: { opener: "openQrCode", script: "qr-code.js", styles: ["qr-code.css"], modal: "#qrModal", name: "QR Code Maker" },
-  guides: { opener: "openGuides", script: "guides.js", styles: ["guides.css"], modal: "#guidesModal", name: "Helpful guides" }
+  guides: { opener: "openGuides", script: "guides.js", styles: ["guides.css"], modal: "#guidesModal", name: "Helpful guides" },
+  password: { opener: "openPasswordGenerator", script: "password-generator.js", styles: ["password-generator.css"], modal: "#passwordModal", name: "Password Generator" },
+  color: { opener: "openColorConverter", script: "color-converter.js", styles: ["color-converter.css"], modal: "#colorModal", name: "Color Converter" }
 };
 const toolIdsByName = Object.fromEntries(
   Object.entries(toolLinks).map(([id, tool]) => [tool.name, id])
@@ -120,7 +127,7 @@ const toolScriptLoads = new Map();
 const scriptLoads = new Map();
 const stylesheetLoads = new Map();
 
-const handyPages = ["home", "tools", "travelKit", "savedTools", "learn", "feedback"];
+const handyPages = ["home", "tools", "travelKit", "savedTools", "learn", "about", "feedback"];
 
 function getCurrentHandyPage() {
   const hash = decodeURIComponent(window.location.hash.slice(1).trim());
@@ -132,11 +139,15 @@ function navigateHandyPage(pageId, updateHistory = true) {
   document.body.classList.add("handy-page-mode");
   document.body.classList.toggle("handy-home-page", page === "home");
   const privacyPanel = document.querySelector("#privacyPanel");
+  const aboutPrivacyMount = document.querySelector("#aboutPrivacyMount");
   const keyboardShortcuts = document.querySelector("#keyboardShortcuts");
+  const footer = document.querySelector("footer");
   if (page === "savedTools") {
     document.querySelector("#savedTools")?.append(privacyPanel, keyboardShortcuts);
+  } else if (page === "about") {
+    if (privacyPanel && aboutPrivacyMount) aboutPrivacyMount.append(privacyPanel);
+    if (keyboardShortcuts && footer) footer.append(keyboardShortcuts);
   } else {
-    const footer = document.querySelector("footer");
     if (privacyPanel && footer) footer.append(privacyPanel);
     if (keyboardShortcuts && footer) footer.append(keyboardShortcuts);
   }
@@ -889,126 +900,6 @@ renderToolCustomizer();
 
 const savedToolsGrid = document.querySelector("#savedToolsGrid");
 
-const defaultMobileQuickActions = ["home", "scan", "favorite"];
-const mobileQuickActionIds = new Set([
-  "home", "tools", "saved", "scan", "calculator", "timer",
-  "world-clock", "currency", "unit-converter", "bill-splitter", "recipe-scaler", "favorite"
-]);
-
-function readMobileQuickActions() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(mobileQuickActionsKey));
-    if (!Array.isArray(saved)) return [...defaultMobileQuickActions];
-    const valid = [...new Set(saved.filter((action) => mobileQuickActionIds.has(action)))];
-    return valid.length ? valid.slice(0, 3) : [...defaultMobileQuickActions];
-  } catch {
-    return [...defaultMobileQuickActions];
-  }
-}
-
-function saveMobileQuickActions(actions) {
-  const unique = [...new Set(actions.filter((action) => mobileQuickActionIds.has(action)))].slice(0, 3);
-  if (!unique.length) return;
-  localStorage.setItem(mobileQuickActionsKey, JSON.stringify(unique));
-  renderSavedTools();
-}
-
-function renderMobileFavoriteNav(favorites, recent, usage) {
-  const nav = document.querySelector(".mobile-bottom-nav");
-  if (!nav) return;
-  const actions = readMobileQuickActions();
-  const ranked = Object.entries(usage).filter(([n,c]) => toolLayoutKeySet.has(n) && c > 0).sort((a,b) => b[1]-a[1]);
-  const favorite = favorites[0] || ranked[0]?.[0] || recent[0] || "Calculator";
-  const labels = {
-    home:["Home","⌂","#"], tools:["Tools","▦","#tools"], saved:["Saved","★","#savedTools"],
-    scan:["Scan QR","▦"], calculator:["Calculator","±"], "bill-splitter":["Split","$"],
-    "recipe-scaler":["Recipe","½"], timer:["Timer","◴"],
-    "world-clock":["Clock","◷"], currency:["Currency","$"], "unit-converter":["Convert","⇄"],
-    favorite:[favorite.replace(" & Stopwatch","").replace(" Code Maker",""),"★"]
-  };
-  nav.innerHTML = actions.map((id) => {
-    const [label,icon,href] = labels[id] || ["",""];
-    return href
-      ? `<a href="${href}" aria-label="${label}"><span aria-hidden="true">${icon}</span><span>${label}</span></a>`
-      : `<button type="button" data-mobile-action="${id}" aria-label="${label}"><span aria-hidden="true">${icon}</span><span>${label}</span></button>`;
-  }).join("");
-}
-
-const mobileQuickActionSelects = [
-  document.querySelector("#mobileQuickAction1"),
-  document.querySelector("#mobileQuickAction2"),
-  document.querySelector("#mobileQuickAction3")
-];
-const mobileQuickActionsStatus = document.querySelector("#mobileQuickActionsStatus");
-const resetMobileQuickActions = document.querySelector("#resetMobileQuickActions");
-
-function syncMobileQuickActionEditor() {
-  const actions = readMobileQuickActions();
-  const choices = [
-    ["home","Home"],["tools","Tools"],["saved","Saved tools"],["scan","Scan QR"],["calculator","Calculator"],
-    ["timer","Timer"],["world-clock","World Clock"],["currency","Currency"],["unit-converter","Unit Converter"],
-    ["bill-splitter","Bill Splitter"],["recipe-scaler","Recipe Scaler"],["favorite","Favorite tool"]
-  ];
-  mobileQuickActionSelects.forEach((select, index) => {
-    if (!select) return;
-    select.innerHTML = choices.map(([value, label]) =>
-      `<option value="${value}">${label}</option>`
-    ).join("");
-    select.value = actions[index] || defaultMobileQuickActions[index];
-  });
-}
-
-mobileQuickActionSelects.forEach((select) => {
-  select?.addEventListener("change", () => {
-    const actions = mobileQuickActionSelects.map((item) => item?.value).filter(Boolean);
-    saveMobileQuickActions(actions);
-  });
-});
-
-resetMobileQuickActions?.addEventListener("click", () => {
-  const previous = readMobileQuickActions();
-  saveMobileQuickActions([...defaultMobileQuickActions]);
-  syncMobileQuickActionEditor();
-  showToast("Mobile quick actions reset.", {
-    label: "Undo",
-    onClick: () => {
-      saveMobileQuickActions(previous);
-      syncMobileQuickActionEditor();
-      showToast("Mobile quick actions restored.");
-    }
-  });
-});
-
-syncMobileQuickActionEditor();
-
-document.querySelector(".mobile-bottom-nav")?.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-mobile-action]");
-  if (!button) return;
-  event.preventDefault();
-  const action = button.dataset.mobileAction;
-  if (action === "scan") {
-    saveRecentTool("QR Code Maker");
-    recordToolUsage("QR Code Maker");
-    openLinkedTool("qr", "scan");
-  } else if (action === "calculator") openLinkedTool("calculator");
-  else if (action === "timer") openLinkedTool("timer");
-  else if (action === "world-clock") openLinkedTool("world-clock");
-  else if (action === "currency") openLinkedTool("currency");
-  else if (action === "unit-converter") openLinkedTool("unit-converter");
-  else if (action === "bill-splitter") openLinkedTool("bill-splitter");
-  else if (action === "recipe-scaler") openLinkedTool("recipe-scaler");
-  else if (action === "favorite") {
-    const favorites = readStoredList(favoritesKey);
-    const name = favorites[0] || "Calculator";
-    const card = toolCards.find((item) => item.querySelector("h3").textContent === name);
-    card?.querySelector(".card-arrow")?.click();
-  } else if (action === "saved") {
-    document.querySelector("#savedTools")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  } else if (action === "tools") {
-    document.querySelector("#tools")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-});
-
 function renderDashboardInsights() {
   const topToolElement = document.querySelector("#insightTopTool");
   const topToolDetail = document.querySelector("#insightTopToolDetail");
@@ -1039,7 +930,7 @@ function renderDashboardInsights() {
   let tripCount = 0;
   let nextTripName = "";
   try {
-    const travelStore = JSON.parse(localStorage.getItem(travelKitStorageKey) || "null");
+    const travelStore = JSON.parse(localStorage.getItem(activeTravelKitStorageKey) || "null");
     if (travelStore && Array.isArray(travelStore.trips)) {
       tripCount = travelStore.trips.length;
       nextTripName = travelStore.trips.find((trip) =>
@@ -1082,8 +973,6 @@ function renderSavedTools() {
       .sort((a, b) => usage[b] - usage[a])
   ])];
 
-  renderMobileFavoriteNav(favorites, recent, usage);
-
   if (!names.length) {
     savedToolsGrid.innerHTML = '<div class="saved-tools-empty">Star a tool or open one to create your shortcuts.</div>';
     return;
@@ -1122,7 +1011,6 @@ function renderSavedTools() {
     });
   });
 
-  renderMobileFavoriteNav(favorites, recent, usage);
 }
 
 document.querySelector("#clearRecent").addEventListener("click", () => {
@@ -1524,13 +1412,13 @@ document.querySelectorAll(".card-arrow").forEach((button) => {
   button.addEventListener("click", () => {
     const name = button.closest(".tool-card").querySelector("h3").textContent;
     const toolId = toolIdsByName[name];
-    if (toolId) {
-      saveRecentTool(name);
-      recordToolUsage(name);
-      openLinkedTool(toolId);
-    } else {
+    if (!toolId) {
       showToast(`${name} is ready to open`);
+      return;
     }
+    saveRecentTool(name);
+    recordToolUsage(name);
+    openLinkedTool(toolId);
   });
 });
 
@@ -1664,8 +1552,10 @@ const copySharedTripButton = document.querySelector("#copySharedTrip");
 const shareSharedTripButton = document.querySelector("#shareSharedTrip");
 const qrSharedTripButton = document.querySelector("#qrSharedTrip");
 const printSharedTripButton = document.querySelector("#printSharedTrip");
+const printTripNotes = document.querySelector("#printTripNotes");
 const travelShareStatus = document.querySelector("#travelShareStatus");
 const secureTripExpiry = document.querySelector("#secureTripExpiry");
+const shareActivityNotes = document.querySelector("#shareActivityNotes");
 const createSecureTripLinkButton = document.querySelector("#createSecureTripLink");
 const revokeSecureTripLinkButton = document.querySelector("#revokeSecureTripLink");
 const secureTripLinkRow = document.querySelector("#secureTripLinkRow");
@@ -1722,12 +1612,17 @@ const travelExpenseBreakdownEmpty = document.querySelector("#travelExpenseBreakd
 const travelExpenseCategoryList = document.querySelector("#travelExpenseCategoryList");
 const travelBudgetProgress = document.querySelector("#travelBudgetProgress");
 const travelBudgetProgressBar = document.querySelector("#travelBudgetProgressBar");
-const maximumTravelKits = 10;
+const maximumFreeTravelKits = 10;
+const maximumTravelKits = 50;
 const maximumChecklistItems = 40;
 const maximumItineraryEvents = 30;
 const maximumBudgetExpenses = 100;
 let travelKitStore = { activeId: null, trips: [] };
 let activeTravelKitId = null;
+let activeTravelKitStorageKey = travelKitStorageKey;
+let activeTravelKitAccountId = null;
+let pendingTravelKitImportAccountId = null;
+let travelKitDraftChecklist = [];
 let travelKitDraftDirty = false;
 let travelKitLoadError = "";
 let activeTravelPlanningSuggestion = null;
@@ -1745,6 +1640,7 @@ const travelChecklistTemplates = {
 
 const travelDestinationProfiles = [
   { terms: ["tokyo", "japan"], timeZone: "Asia/Tokyo", currency: "JPY", label: "Tokyo, Japan" },
+  { terms: ["manila", "philippines"], timeZone: "Asia/Manila", currency: "PHP", label: "Philippines" },
   { terms: ["singapore"], timeZone: "Asia/Singapore", currency: "SGD", label: "Singapore" },
   { terms: ["dubai", "united arab emirates", "uae"], timeZone: "Asia/Dubai", currency: "AED", label: "Dubai" },
   { terms: ["new delhi", "delhi", "india"], timeZone: "Asia/Kolkata", currency: "INR", label: "India" },
@@ -2056,9 +1952,9 @@ function updateTravelKitActions() {
   const activeTrip = getActiveTravelKit();
   const ready = Boolean(activeTrip && travelKitFormMatchesSaved());
   travelKitActionButtons.forEach((button) => { button.disabled = !ready; });
-  [copySharedTripButton, shareSharedTripButton, qrSharedTripButton, printSharedTripButton]
+  [copySharedTripButton, shareSharedTripButton, qrSharedTripButton, printSharedTripButton, printTripNotes]
     .forEach((button) => { button.disabled = !ready; });
-  [secureTripExpiry, createSecureTripLinkButton, revokeSecureTripLinkButton]
+  [secureTripExpiry, shareActivityNotes, createSecureTripLinkButton, revokeSecureTripLinkButton]
     .forEach((button) => { button.disabled = !ready; });
   duplicateTravelKitButton.disabled = !activeTrip;
   saveTravelKitButton.textContent = activeTrip ? "Save changes" : "Save new trip";
@@ -2103,6 +1999,7 @@ function renderTravelKitSelector() {
 function showTravelKit(id) {
   setArrivalModeOpen(false);
   clearSecureTripLink();
+  travelKitDraftChecklist = [];
   activeTravelKitId = id;
   travelKitDraftDirty = false;
   const activeTrip = getActiveTravelKit();
@@ -2118,15 +2015,122 @@ function showTravelKit(id) {
   renderTravelItinerary();
   renderTravelBudget();
   updateTravelKitActions();
+  window.renderTripItineraryNotes?.();
+  window.renderTripItineraryDays?.();
 }
 
 function hasUnsavedTravelKitChanges() {
-  return getActiveTravelKit() ? !travelKitFormMatchesSaved() : travelKitDraftDirty;
+  const hasTravelKitChanges = getActiveTravelKit()
+    ? !travelKitFormMatchesSaved()
+    : travelKitDraftDirty || travelKitDraftChecklist.length > 0;
+  return hasTravelKitChanges || Boolean(window.hasUnsavedTripItineraryNotes?.());
 }
+
+async function getTravelKitLimit() {
+  if (typeof window.isHandyPremium === "function" && window.isHandyPremium()) {
+    return maximumTravelKits;
+  }
+  if (typeof window.getHandyPremiumStatusForTripLimit !== "function") {
+    await loadScript("account.js");
+  }
+  if (typeof window.getHandyPremiumStatusForTripLimit !== "function") {
+    throw new Error("Premium status is unavailable. Open Account and try again.");
+  }
+  const status = await window.getHandyPremiumStatusForTripLimit();
+  if (!status.verified) {
+    throw new Error("Premium status could not be verified. Open Account and try again.");
+  }
+  return status.isPremium ? maximumTravelKits : maximumFreeTravelKits;
+}
+
+window.getHandyTravelKitPremiumStatus = async () =>
+  (await getTravelKitLimit()) > maximumFreeTravelKits;
+
+function setHandyTravelKitAccountScope(userId) {
+  const accountId = typeof userId === "string" && userId.trim() ? userId : null;
+  if (accountId === activeTravelKitAccountId) return;
+
+  activeTravelKitAccountId = accountId;
+  activeTravelKitStorageKey = accountId
+    ? `${travelKitAccountStoragePrefix}${encodeURIComponent(accountId)}`
+    : travelKitStorageKey;
+  pendingTravelKitImportAccountId = accountId;
+  travelKitLoadError = "";
+  travelKitStore = loadSavedTravelKitStore(activeTravelKitStorageKey);
+  activeTravelKitId = travelKitStore.activeId;
+  showTravelKit(activeTravelKitId);
+  renderDashboardInsights();
+}
+
+async function prepareHandyTravelKitAccountScope(userId) {
+  const accountId = typeof userId === "string" && userId.trim() ? userId : null;
+  if (!accountId) return { imported: 0, declined: false };
+  if (accountId !== activeTravelKitAccountId) setHandyTravelKitAccountScope(accountId);
+  if (pendingTravelKitImportAccountId !== accountId) return { imported: 0, declined: false };
+
+  const guestStore = loadSavedTravelKitStore(travelKitStorageKey);
+  const candidates = guestStore.trips.filter((trip) => {
+    const existing = travelKitStore.trips.find((accountTrip) => accountTrip.id === trip.id);
+    return !existing || !backupValuesMatch(existing, trip);
+  });
+  if (!candidates.length) {
+    pendingTravelKitImportAccountId = null;
+    return { imported: 0, declined: false };
+  }
+
+  if (!window.confirm(
+    `Import ${candidates.length} saved trip${candidates.length === 1 ? "" : "s"} from this device into this account? The device copies will remain available when signed out.`
+  )) {
+    pendingTravelKitImportAccountId = null;
+    travelKitStatus.textContent = "Device trips were kept separate from this account.";
+    return { imported: 0, declined: true };
+  }
+
+  const limit = await getTravelKitLimit();
+  const availableSlots = Math.max(0, limit - travelKitStore.trips.length);
+  const tripsToImport = candidates.slice(0, availableSlots);
+  if (!tripsToImport.length) {
+    pendingTravelKitImportAccountId = null;
+    travelKitStatus.textContent =
+      `This account has reached its ${limit}-trip limit. Device trips remain separate.`;
+    return { imported: 0, declined: false };
+  }
+
+  const usedIds = new Set(travelKitStore.trips.map((trip) => trip.id));
+  const importedIdByGuestId = new Map();
+  const importedTrips = tripsToImport.map((trip) => {
+    const importedTrip = { ...trip };
+    if (usedIds.has(importedTrip.id)) importedTrip.id = createTravelKitId(usedIds);
+    usedIds.add(importedTrip.id);
+    importedIdByGuestId.set(trip.id, importedTrip.id);
+    return importedTrip;
+  });
+  const nextStore = validateTravelKitStore({
+    activeId: travelKitStore.activeId
+      || importedIdByGuestId.get(guestStore.activeId)
+      || null,
+    trips: [...travelKitStore.trips, ...importedTrips]
+  });
+  if (!persistTravelKitStore(nextStore)) {
+    throw new Error("Device trips could not be imported into this account on this device.");
+  }
+  showTravelKit(nextStore.activeId);
+  pendingTravelKitImportAccountId = null;
+  const skippedCount = candidates.length - importedTrips.length;
+  travelKitStatus.textContent = skippedCount
+    ? `Imported ${importedTrips.length} trip${importedTrips.length === 1 ? "" : "s"}; ${skippedCount} stayed on this device because of the account trip limit.`
+    : `Imported ${importedTrips.length} trip${importedTrips.length === 1 ? "" : "s"} into this account. Device copies remain available when signed out.`;
+  return { imported: importedTrips.length, declined: false };
+}
+
+window.setHandyTravelKitAccountScope = setHandyTravelKitAccountScope;
+window.prepareHandyTravelKitAccountScope = prepareHandyTravelKitAccountScope;
+window.getHandyTravelKitStorageKeyForNotes = () => activeTravelKitStorageKey;
+window.getHandyActiveTravelKitId = () => activeTravelKitId;
 
 function persistTravelKitStore(store) {
   try {
-    localStorage.setItem(travelKitStorageKey, JSON.stringify(store));
+    localStorage.setItem(activeTravelKitStorageKey, JSON.stringify(store));
     travelKitStore = store;
     travelKitLoadError = "";
     if (typeof renderDashboardInsights === "function") renderDashboardInsights();
@@ -2139,15 +2143,15 @@ function persistTravelKitStore(store) {
   }
 }
 
-function loadSavedTravelKitStore() {
+function loadSavedTravelKitStore(storageKey = activeTravelKitStorageKey) {
   try {
-    const saved = localStorage.getItem(travelKitStorageKey);
+    const saved = localStorage.getItem(storageKey);
     if (!saved) return { activeId: null, trips: [] };
     const parsed = JSON.parse(saved);
     const store = validateTravelKitStore(parsed);
     if (!Array.isArray(parsed.trips)) {
       try {
-        localStorage.setItem(travelKitStorageKey, JSON.stringify(store));
+        localStorage.setItem(storageKey, JSON.stringify(store));
       } catch (error) {
         console.error("Could not migrate the saved Travel Kit.", error);
         travelKitLoadError = "Travel Kit loaded, but its updated format could not be saved.";
@@ -2176,12 +2180,12 @@ function selectTravelKit(id) {
   showTravelKit(id || null);
 }
 
-function createTravelKitId() {
+function createTravelKitId(existingIds = new Set(travelKitStore.trips.map((trip) => trip.id))) {
   let id;
   do {
     id = globalThis.crypto?.randomUUID?.()
       || `trip-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  } while (travelKitStore.trips.some((trip) => trip.id === id));
+  } while (existingIds.has(id));
   return id;
 }
 
@@ -2366,16 +2370,27 @@ async function createSecureTripLink() {
   travelShareStatus.textContent = "Creating revocable trip link…";
   try {
     await loadScript("account.js");
+    await loadScript("trip-sharing-itinerary.js");
     if (typeof window.createHandySharedTripLink !== "function") {
       throw new Error("Account sharing is unavailable.");
     }
+    if (typeof window.createHandySecureTripState !== "function") {
+      throw new Error("Itinerary sharing is unavailable.");
+    }
     const expiry = secureTripExpiry.value === "never" ? null : Number(secureTripExpiry.value);
+    const includeNotes = shareActivityNotes.checked;
+    const sharedState = window.createHandySecureTripState(
+      createSharedTripPayload(kit),
+      kit.id,
+      includeNotes
+    );
     const url = await window.createHandySharedTripLink(
       kit.id,
       kit.name,
-      createSharedTripPayload(kit),
+      sharedState,
       expiry
     );
+    shareActivityNotes.checked = false;
     secureTripLinkUrl.value = url;
     secureTripLinkRow.hidden = false;
     secureTripLinkRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -2383,7 +2398,9 @@ async function createSecureTripLink() {
     secureTripLinkUrl.select();
     try {
       await copyText(url);
-      travelShareStatus.textContent = "Revocable trip link created and copied.";
+      travelShareStatus.textContent = includeNotes
+        ? "Revocable trip link created and copied with itinerary notes."
+        : "Revocable trip link created and copied; itinerary notes are excluded.";
     } catch (clipboardError) {
       console.error("Could not copy the revocable trip link.", clipboardError);
       window.prompt("Copy your revocable trip link:", url);
@@ -2435,74 +2452,27 @@ async function copySecureTripLink() {
   }
 }
 
-function printActiveTrip() {
+async function printActiveTrip() {
   const kit = getActiveTravelKit();
   if (!kit || !travelKitFormMatchesSaved()) return;
-
-  document.querySelector("#printTripName").textContent = kit.name;
-  document.querySelector("#printTripDestination").textContent = kit.destination;
-  document.querySelector("#printTripTimeZone").textContent = kit.timeZone;
-  document.querySelector("#printTripDates").textContent =
-    kit.startDate && kit.endDate
-      ? `${formatTripDate(kit.startDate)} – ${formatTripDate(kit.endDate)}`
-      : kit.startDate
-        ? `Starts ${formatTripDate(kit.startDate)}`
-        : kit.endDate
-          ? `Ends ${formatTripDate(kit.endDate)}`
-          : "Not set";
-  document.querySelector("#printTripCurrency").textContent =
-    `${kit.homeCurrency} to ${kit.destinationCurrency}`;
-
-  const budget = kit.budget || { limit: 0, currency: kit.homeCurrency, expenses: [] };
-  const spent = budget.expenses.reduce((sum, expense) => sum + expense.amount, 0);
-  const remaining = budget.limit - spent;
-  document.querySelector("#printTripBudget").textContent =
-    `${formatBudgetAmount(spent, budget.currency)} spent · ${formatBudgetAmount(remaining, budget.currency)} remaining`;
-
-  const checklist = kit.checklist || [];
-  const done = checklist.filter((item) => item.done).length;
-  document.querySelector("#printTripChecklist").textContent =
-    `${done} of ${checklist.length} complete`;
-  const checklistList = document.querySelector("#printTripChecklistList");
-  checklistList.replaceChildren();
-  if (!checklist.length) {
-    const empty = document.createElement("li");
-    empty.textContent = "No checklist items";
-    checklistList.append(empty);
-  } else {
-    checklist.forEach((item) => {
-      const listItem = document.createElement("li");
-      listItem.textContent = `${item.done ? "☑" : "☐"} ${item.text}`;
-      checklistList.append(listItem);
-    });
+  let days;
+  try {
+    days = window.getTripItineraryDays(kit.id);
+    await loadScript("trip-print.js");
+  } catch (error) {
+    console.error("Could not prepare the printable trip summary.", error);
+    travelShareStatus.textContent = "Could not prepare the printable trip summary.";
+    return;
   }
-
-  const timeline = document.querySelector("#printTripTimeline");
-  timeline.replaceChildren();
-  const events = (kit.itinerary || []).slice().sort((a, b) => a.dateTime.localeCompare(b.dateTime));
-  if (!events.length) {
-    const empty = document.createElement("li");
-    empty.textContent = "No timeline events";
-    timeline.append(empty);
-  } else {
-    events.forEach((event) => {
-      const listItem = document.createElement("li");
-      listItem.textContent =
-        `${formatItineraryDateTime(event.dateTime)} — ${event.title}` +
-        `${event.location ? ` · ${event.location}` : ""}` +
-        `${event.notes ? ` · ${event.notes}` : ""}`;
-      timeline.append(listItem);
-    });
+  if (typeof window.renderHandyTripPrintSummary !== "function") {
+    travelShareStatus.textContent = "The printable trip summary is unavailable.";
+    return;
   }
-
-  const noteSection = document.querySelector("#printTripNoteSection");
-  if (kit.qrNote) {
-    document.querySelector("#printTripNote").textContent = kit.qrNote;
-    noteSection.hidden = false;
-  } else {
-    noteSection.hidden = true;
-  }
-
+  window.renderHandyTripPrintSummary(kit, days, printTripNotes.checked, {
+    budget: formatBudgetAmount,
+    date: formatTripDate,
+    dateTime: formatItineraryDateTime
+  });
   travelShareStatus.textContent = "Opening printable trip summary.";
   window.print();
 }
@@ -2546,6 +2516,10 @@ function renderSharedTrip(payload) {
       timeline.append(item);
     });
   }
+  if (typeof window.validateHandySharedTripItinerary === "function") {
+    window.validateHandySharedTripItinerary(payload);
+    window.renderHandySharedTripItinerary(payload);
+  }
   document.querySelector("#sharedTripView").hidden = false;
   document.querySelector("#sharedTripView").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -2557,6 +2531,9 @@ function showSharedTripUnavailable(title, description) {
   document.querySelector("#sharedTripBudget").textContent = "Unavailable";
   document.querySelector("#sharedTripTimeZone").textContent = "Unavailable";
   document.querySelector("#sharedTripTimeline").replaceChildren();
+  if (typeof window.renderHandySharedTripItinerary === "function") {
+    window.renderHandySharedTripItinerary({ days: [] });
+  }
   document.querySelector("#sharedTripView").hidden = false;
   document.querySelector("#sharedTripView").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -2571,6 +2548,7 @@ async function openSharedTripFromLocation() {
     }
     try {
       await loadScript("account.js");
+      await loadScript("trip-sharing-itinerary.js");
       if (typeof window.getHandySharedTrip !== "function") {
         throw new Error("Account sharing is unavailable.");
       }
@@ -2620,12 +2598,16 @@ function createChecklistItem(text) {
 }
 
 function getActiveChecklist() {
-  return getActiveTravelKit()?.checklist || [];
+  return getActiveTravelKit()?.checklist || travelKitDraftChecklist;
 }
 
 function persistActiveChecklist(checklist) {
   const activeTrip = getActiveTravelKit();
-  if (!activeTrip) return false;
+  if (!activeTrip) {
+    travelKitDraftChecklist = validateTravelChecklist(checklist);
+    renderTravelChecklist();
+    return true;
+  }
   const trips = travelKitStore.trips.map((trip) =>
     trip.id === activeTrip.id ? { ...trip, checklist } : trip
   );
@@ -2638,7 +2620,7 @@ function persistActiveChecklist(checklist) {
 
 function renderTravelChecklist() {
   const activeTrip = getActiveTravelKit();
-  const checklist = activeTrip?.checklist || [];
+  const checklist = getActiveChecklist();
   const completeCount = checklist.filter((item) => item.done).length;
   travelChecklistProgress.textContent = `${completeCount} of ${checklist.length} complete`;
   travelChecklistList.replaceChildren();
@@ -2676,27 +2658,27 @@ function renderTravelChecklist() {
     listItem.append(checkbox, label, remove);
     travelChecklistList.append(listItem);
   });
-  const isReady = Boolean(activeTrip);
-  resetTravelChecklistButton.disabled = !isReady || checklist.length === 0;
-  markTravelChecklistCompleteButton.disabled = !isReady || checklist.length === 0
+  const canAddItems = checklist.length < maximumChecklistItems;
+  resetTravelChecklistButton.disabled = checklist.length === 0;
+  markTravelChecklistCompleteButton.disabled = checklist.length === 0
     || checklist.every((item) => item.done);
-  clearTravelChecklistCompleteButton.disabled = !isReady
-    || !checklist.some((item) => item.done);
-  copyTravelChecklistButton.disabled = !isReady || checklist.length === 0;
-  travelChecklistItem.disabled = !isReady;
-  addTravelChecklistItem.disabled = !isReady;
-  travelChecklistTemplateButtons.forEach((button) => { button.disabled = !isReady; });
-  if (isReady && checklist.length === 0) {
+  clearTravelChecklistCompleteButton.disabled = !checklist.some((item) => item.done);
+  copyTravelChecklistButton.disabled = checklist.length === 0;
+  travelChecklistItem.disabled = !canAddItems;
+  addTravelChecklistItem.disabled = !canAddItems;
+  travelChecklistTemplateButtons.forEach((button) => { button.disabled = !canAddItems; });
+  if (activeTrip && checklist.length === 0) {
     travelChecklistStatus.textContent = "Checklist is empty. Add a template or custom item.";
+  } else if (activeTrip) {
+    travelChecklistStatus.textContent = "Checklist changes save automatically.";
+  } else if (checklist.length) {
+    travelChecklistStatus.textContent = "Checklist items will be saved with the trip when you save it.";
   } else {
-    travelChecklistStatus.textContent = isReady
-      ? "Checklist changes save automatically."
-      : "Save the trip before adding checklist items.";
+    travelChecklistStatus.textContent = "Add checklist items now; they’ll be saved with the trip when you save it.";
   }
 }
 
 function addChecklistItems(items) {
-  if (!getActiveTravelKit()) return;
   const checklist = getActiveChecklist();
   const existingTexts = new Set(checklist.map((item) => item.text.toLowerCase()));
   const additions = [];
@@ -2757,6 +2739,25 @@ function escapeIcsText(value) {
     .replace(/;/g, "\\;");
 }
 
+function formatIcsCalendarDate(value) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.replaceAll("-", "") : null;
+}
+
+function getItineraryActivityCalendarEvents(kit) {
+  if (typeof window.getTripItineraryDays !== "function") return [];
+  return window.getTripItineraryDays(kit.id).flatMap((day) => day.date
+    ? day.items.map((item) => ({
+      id: `itinerary-${day.id}-${item.id}`,
+      title: item.title,
+      location: item.location,
+      notes: `Day: ${day.title}${item.notes ? `\n${item.notes}` : ""}`,
+      allDay: !item.time,
+      date: day.date,
+      dateTime: item.time ? `${day.date}T${item.time}` : ""
+    }))
+    : []);
+}
+
 function formatIcsLocalDateTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
@@ -2765,6 +2766,13 @@ function formatIcsLocalDateTime(value) {
     `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
     `T${pad(date.getHours())}${pad(date.getMinutes())}00`
   );
+}
+
+function getNextIcsCalendarDate(value) {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (!Number.isFinite(date.getTime())) return null;
+  date.setUTCDate(date.getUTCDate() + 1);
+  return formatIcsCalendarDate(date.toISOString().slice(0, 10));
 }
 
 function formatIcsUtcStamp(date = new Date()) {
@@ -2782,13 +2790,20 @@ function createIcsCalendar(kit, events) {
     `X-WR-TIMEZONE:${escapeIcsText(kit.timeZone)}`
   ];
   events.forEach((event) => {
-    const start = formatIcsLocalDateTime(event.dateTime);
-    if (!start) return;
-    const startDate = new Date(event.dateTime);
-    const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
-    const end = formatIcsLocalDateTime(endDate);
-    if (!end) return;
-    const uid = `${String(event.id || start).replace(/[^A-Za-z0-9-]/g, "")}@handy.local`;
+    const start = event.allDay
+      ? formatIcsCalendarDate(event.date)
+      : formatIcsLocalDateTime(event.dateTime);
+    const end = event.allDay
+      ? getNextIcsCalendarDate(event.date)
+      : formatIcsLocalDateTime(new Date(new Date(event.dateTime).getTime() + 3600000));
+    if (!start || !end) return;
+    const startLine = event.allDay
+      ? `DTSTART;VALUE=DATE:${start}`
+      : `DTSTART;TZID=${escapeIcsText(kit.timeZone)}:${start}`;
+    const endLine = event.allDay
+      ? `DTEND;VALUE=DATE:${end}`
+      : `DTEND;TZID=${escapeIcsText(kit.timeZone)}:${end}`;
+    const uid = `${String(event.id || event.dateTime || event.date).replace(/[^A-Za-z0-9-]/g, "")}@handy.local`;
     const descriptionParts = [
       event.notes,
       kit.destination ? `Trip: ${kit.destination}` : ""
@@ -2797,8 +2812,8 @@ function createIcsCalendar(kit, events) {
       "BEGIN:VEVENT",
       `UID:${escapeIcsText(uid)}`,
       `DTSTAMP:${stamp}`,
-      `DTSTART;TZID=${escapeIcsText(kit.timeZone)}:${start}`,
-      `DTEND;TZID=${escapeIcsText(kit.timeZone)}:${end}`,
+      startLine,
+      endLine,
       `SUMMARY:${escapeIcsText(event.title)}`,
       `LOCATION:${escapeIcsText(event.location)}`,
       `DESCRIPTION:${escapeIcsText(descriptionParts.join("\\n"))}`,
@@ -2981,7 +2996,7 @@ function renderTravelItinerary() {
   const isReady = Boolean(activeTrip);
   [travelEventTitle, travelEventDateTime, travelEventLocation, travelEventNotes, addTravelEvent]
     .forEach((element) => { element.disabled = !isReady; });
-  exportTravelCalendarButton.disabled = !isReady || itinerary.length === 0;
+  exportTravelCalendarButton.disabled = !isReady;
   if (!isReady) {
     travelItineraryStatus.textContent = "Save the trip before adding events.";
   } else {
@@ -3014,6 +3029,7 @@ function renderTravelItinerary() {
         conflictCount += 1;
       }
     }
+
     if (outsideRange) {
       travelItineraryStatus.textContent =
         `${itinerary.length} saved · ${outsideRange} outside trip dates · ` +
@@ -3244,8 +3260,10 @@ function addTravelBudgetExpense() {
   travelBudgetStatus.textContent = "Expense added.";
 }
 
-travelKitForm.addEventListener("submit", (event) => {
+let travelKitSaveInProgress = false;
+travelKitForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (travelKitSaveInProgress) return;
   let trip;
   try {
     trip = validateTravelKit(getTravelKitFormValues());
@@ -3254,20 +3272,38 @@ travelKitForm.addEventListener("submit", (event) => {
     return;
   }
   const existingTrip = getActiveTravelKit();
-  if (!existingTrip && travelKitStore.trips.length >= maximumTravelKits) {
-    travelKitStatus.textContent = `You can save up to ${maximumTravelKits} trips. Delete one to add another.`;
-    return;
+  if (!existingTrip) {
+    travelKitSaveInProgress = true;
+    try {
+      const limit = travelKitStore.trips.length < maximumFreeTravelKits
+        ? maximumFreeTravelKits
+        : await getTravelKitLimit();
+      if (travelKitStore.trips.length >= limit) {
+        travelKitStatus.textContent = limit === maximumFreeTravelKits
+          ? `Free accounts can save up to ${maximumFreeTravelKits} trips. Upgrade to Premium for up to ${maximumTravelKits}.`
+          : `Premium accounts can save up to ${maximumTravelKits} trips.`;
+        return;
+      }
+    } catch (error) {
+      console.error("Could not verify the saved-trip limit.", error);
+      travelKitStatus.textContent = error.message || "Could not verify the saved-trip limit. Try again.";
+      return;
+    } finally {
+      travelKitSaveInProgress = false;
+    }
   }
   const id = existingTrip?.id || createTravelKitId();
   const savedTrip = {
     id,
     ...trip,
     checklist: existingTrip?.checklist || (
-      activeTravelPlanningSuggestion
-        ? travelChecklistTemplates.essentials
-          .map((item) => createChecklistItem(item))
-          .filter(Boolean)
-        : []
+      travelKitDraftChecklist.length
+        ? travelKitDraftChecklist
+        : activeTravelPlanningSuggestion
+          ? travelChecklistTemplates.essentials
+            .map((item) => createChecklistItem(item))
+            .filter(Boolean)
+          : []
     ),
     itinerary: existingTrip?.itinerary || [],
     budget: existingTrip?.budget || {
@@ -3281,6 +3317,7 @@ travelKitForm.addEventListener("submit", (event) => {
     : [...travelKitStore.trips, savedTrip];
   if (!persistTravelKitStore({ activeId: id, trips })) return;
   activeTravelKitId = id;
+  travelKitDraftChecklist = [];
   travelKitDraftDirty = false;
   renderTravelKitSelector();
   setTravelKitFormValues(savedTrip);
@@ -3288,6 +3325,8 @@ travelKitForm.addEventListener("submit", (event) => {
   renderTravelItinerary();
   renderTravelBudget();
   updateTravelKitActions();
+  window.renderTripItineraryNotes?.();
+  window.renderTripItineraryDays?.();
 });
 
 function handleTravelKitFormChange() {
@@ -3346,9 +3385,9 @@ clearTravelChecklistCompleteButton.addEventListener("click", () => {
 copyTravelChecklistButton.addEventListener("click", async () => {
   const activeTrip = getActiveTravelKit();
   const checklist = getActiveChecklist();
-  if (!activeTrip || !checklist.length) return;
+  if (!checklist.length) return;
   const text = [
-    `${activeTrip.name} packing checklist`,
+    `${activeTrip?.name || document.querySelector("#travelKitName").value.trim() || "Travel"} packing checklist`,
     ...checklist.map((item) => `${item.done ? "[x]" : "[ ]"} ${item.text}`)
   ].join("\n");
   try {
@@ -3378,13 +3417,26 @@ travelEventTitle.addEventListener("keydown", (event) => {
 });
 exportTravelCalendarButton.addEventListener("click", () => {
   const kit = getActiveTravelKit();
-  if (!kit || !getActiveItinerary().length) return;
-  downloadIcsCalendar(
-    `${safeDownloadName(kit.name)}-itinerary.ics`,
-    kit,
-    getActiveItinerary()
-  );
-  travelItineraryStatus.textContent = "Trip calendar downloaded.";
+  if (!kit) return;
+  try {
+    const activityEvents = getItineraryActivityCalendarEvents(kit);
+    const events = [...getActiveItinerary(), ...activityEvents];
+    if (!events.length) {
+      travelItineraryStatus.textContent = "Add a dated itinerary activity or timeline event before exporting.";
+      return;
+    }
+    downloadIcsCalendar(
+      `${safeDownloadName(kit.name)}-itinerary.ics`,
+      kit,
+      events
+    );
+    travelItineraryStatus.textContent = activityEvents.length
+      ? "Trip calendar downloaded with dated itinerary activities."
+      : "Trip calendar downloaded.";
+  } catch (error) {
+    console.error("Could not export itinerary activities to the trip calendar.", error);
+    travelItineraryStatus.textContent = "Could not export itinerary activities. Check the saved trip data.";
+  }
 });
 exportTravelExpensesButton.addEventListener("click", () => {
   const kit = getActiveTravelKit();
@@ -3409,11 +3461,30 @@ startFirstTravelKit.addEventListener("click", () => {
   travelKitForm.querySelector("#travelKitName").focus();
 });
 duplicateTravelKitButton.addEventListener("click", () => {
+  void duplicateActiveTravelKit();
+});
+
+async function duplicateActiveTravelKit() {
   const activeTrip = getActiveTravelKit();
   if (!activeTrip) return;
-  if (travelKitStore.trips.length >= maximumTravelKits) {
-    travelKitStatus.textContent = `You can save up to ${maximumTravelKits} trips.`;
+  if (travelKitSaveInProgress) return;
+  travelKitSaveInProgress = true;
+  try {
+    const limit = travelKitStore.trips.length < maximumFreeTravelKits
+      ? maximumFreeTravelKits
+      : await getTravelKitLimit();
+    if (travelKitStore.trips.length >= limit) {
+      travelKitStatus.textContent = limit === maximumFreeTravelKits
+        ? `Free accounts can save up to ${maximumFreeTravelKits} trips. Upgrade to Premium for up to ${maximumTravelKits}.`
+        : `Premium accounts can save up to ${maximumTravelKits} trips.`;
+      return;
+    }
+  } catch (error) {
+    console.error("Could not verify the saved-trip limit.", error);
+    travelKitStatus.textContent = error.message || "Could not verify the saved-trip limit. Try again.";
     return;
+  } finally {
+    travelKitSaveInProgress = false;
   }
   if (travelKitFormMatchesSaved() === false) {
     travelKitStatus.textContent = "Save your changes before duplicating this trip.";
@@ -3435,7 +3506,7 @@ duplicateTravelKitButton.addEventListener("click", () => {
   if (!persistTravelKitStore({ activeId: id, trips })) return;
   showTravelKit(id);
   travelKitStatus.textContent = `Duplicated as "${copy.name}".`;
-});
+}
 resetTravelChecklistButton.addEventListener("click", () => {
   const checklist = getActiveChecklist();
   if (!checklist.length) return;
@@ -3543,9 +3614,10 @@ function isBackupRecord(value) {
 }
 
 function validateTravelKit(value) {
-  const currencyCodes = new Set(["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "CNY", "INR", "SGD", "AED", "NZD"]);
+  const currencyCodes = new Set(["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "CNY", "INR", "PHP", "SGD", "AED", "NZD"]);
   const timeZones = new Set([
     "Asia/Tokyo",
+    "Asia/Manila",
     "Asia/Singapore",
     "Asia/Dubai",
     "Asia/Kolkata",
@@ -3659,7 +3731,7 @@ function validateTravelItinerary(value) {
 }
 
 function validateTravelBudget(value) {
-  const currencyCodes = new Set(["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "CNY", "INR", "SGD", "AED", "NZD"]);
+  const currencyCodes = new Set(["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "CNY", "INR", "PHP", "SGD", "AED", "NZD"]);
   const categories = new Set(["transport", "lodging", "food", "activities", "shopping", "other"]);
   if (value === undefined) return { limit: 0, currency: "USD", expenses: [] };
   if (!isBackupRecord(value) || !Number.isFinite(value.limit) || value.limit < 0 || value.limit > 100000000) {
@@ -3741,7 +3813,7 @@ function validateBackupData(data) {
   }
 
   const toolNames = new Set(toolCards.map((card) => card.querySelector("h3").textContent));
-  const currencyCodes = new Set(["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "CNY", "INR", "SGD", "AED", "NZD"]);
+  const currencyCodes = new Set(["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "CNY", "INR", "PHP", "SGD", "AED", "NZD"]);
   const converterUnits = {
     length: new Set(["meter", "kilometer", "centimeter", "mile", "foot", "inch"]),
     weight: new Set(["kilogram", "gram", "pound", "ounce"]),
@@ -3815,14 +3887,23 @@ function validateBackupData(data) {
       ) throw new Error("Backup currency preferences are invalid.");
       validated[key] = { from: value.from, to: value.to, amount: String(value.amount) };
     } else if (key === "handy-currency-live-rates") {
+      const hasPhpRate = Number.isFinite(value?.rates?.PHP) && value.rates.PHP > 0;
       if (
         !isBackupRecord(value)
         || typeof value.updatedAt !== "string"
         || !Number.isFinite(Date.parse(value.updatedAt))
         || !isBackupRecord(value.rates)
-        || [...currencyCodes].some((code) => !Number.isFinite(value.rates[code]) || value.rates[code] <= 0)
+        || [...currencyCodes].some((code) =>
+          code !== "PHP" && (!Number.isFinite(value.rates[code]) || value.rates[code] <= 0)
+        )
+        || (value.rates.PHP !== undefined && !hasPhpRate)
+        || (value.phpUsesReferenceRate !== undefined && typeof value.phpUsesReferenceRate !== "boolean")
       ) throw new Error("Backup currency rates are invalid.");
-      validated[key] = { rates: { ...value.rates, USD: 1 }, updatedAt: value.updatedAt };
+      validated[key] = {
+        rates: { ...value.rates, PHP: hasPhpRate ? value.rates.PHP : 57, USD: 1 },
+        updatedAt: value.updatedAt,
+        phpUsesReferenceRate: value.phpUsesReferenceRate === true || !hasPhpRate
+      };
     } else if (key === "handy-currency-favorites") {
       if (!Array.isArray(value) || value.length > 8) {
         throw new Error("Backup currency favorites are invalid.");
@@ -3986,7 +4067,9 @@ function validateBackupData(data) {
 function readSettingsBackupData() {
   const data = {};
   for (const key of backupKeys) {
-    const stored = localStorage.getItem(key);
+    const stored = localStorage.getItem(
+      key === travelKitStorageKey ? activeTravelKitStorageKey : key
+    );
     if (stored === null) continue;
     data[key] = key === "handy-theme" ? stored : JSON.parse(stored);
   }
@@ -3994,11 +4077,15 @@ function readSettingsBackupData() {
 }
 
 function restoreSettingsBackup(data) {
-  const previous = new Map(backupKeys.map((key) => [key, localStorage.getItem(key)]));
+  const storageKeys = backupKeys.map((key) =>
+    key === travelKitStorageKey ? activeTravelKitStorageKey : key
+  );
+  const previous = new Map(storageKeys.map((key) => [key, localStorage.getItem(key)]));
   try {
-    backupKeys.forEach((key) => localStorage.removeItem(key));
+    storageKeys.forEach((key) => localStorage.removeItem(key));
     Object.entries(data).forEach(([key, value]) => {
-      localStorage.setItem(key, key === "handy-theme" ? value : JSON.stringify(value));
+      const storageKey = key === travelKitStorageKey ? activeTravelKitStorageKey : key;
+      localStorage.setItem(storageKey, key === "handy-theme" ? value : JSON.stringify(value));
     });
   } catch (error) {
     for (const [key, value] of previous) {
@@ -4737,7 +4824,10 @@ clearLocalDataButton.addEventListener("click", () => {
     handyKeys.forEach((key) => localStorage.removeItem(key));
     for (let index = localStorage.length - 1; index >= 0; index -= 1) {
       const key = localStorage.key(index);
-      if (key?.startsWith("handy-sync-undo:")) localStorage.removeItem(key);
+      if (
+        key?.startsWith("handy-sync-undo:")
+        || key?.startsWith(travelKitAccountStoragePrefix)
+      ) localStorage.removeItem(key);
     }
     sessionStorage.removeItem("handy-last-qr-result");
     privacyStatus.textContent = "Handy local data cleared. Reloading…";
@@ -5127,8 +5217,11 @@ welcomeSkip.addEventListener("click", () => dismissWelcome());
 
 window.addEventListener("load", () => {
   const directTool = new URL(window.location.href).searchParams.has("tool");
+  const embedded = new URL(window.location.href).searchParams.has("embed");
   const sharedTrip = new URL(window.location.href).searchParams.has("trip");
-  if (directTool || sharedTrip || localStorage.getItem(welcomeDismissedKey) === "true") return;
+  const currentPage = getCurrentHandyPage();
+  const directPage = currentPage !== "home";
+  if (directTool || embedded || sharedTrip || directPage || localStorage.getItem(welcomeDismissedKey) === "true") return;
   welcomeStepIndex = 0;
   renderWelcomeStep();
   window.openAccessibleModal(welcomeModal);

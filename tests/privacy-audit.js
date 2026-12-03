@@ -76,8 +76,12 @@ async function run() {
 
     await page.goto(`${localOrigin}/`, { waitUntil: "networkidle" });
     assert.deepStrictEqual(await context.cookies(), [], "Handy should not set cookies.");
+    assert.strictEqual(await page.locator("#adBannerSlot").count(), 0, "The inactive ad placeholder should not be displayed.");
     assert.deepStrictEqual(thirdPartyRequests, [], "Handy made third-party requests.");
 
+    await page.evaluate(() => window.navigateHandyPage("about"));
+    assert(await page.locator("#privacyPanel").isVisible(), "Privacy controls should be reachable outside the hidden footer.");
+    assert.match(await page.locator("#privacyPanel").textContent(), /No advertising scripts or ad tracking are running/);
     await page.locator(".privacy-panel summary").click();
     await page.waitForFunction(() => document.querySelector("#privacyPanel").open);
 
@@ -117,6 +121,7 @@ async function run() {
       ]));
     });
 
+    await page.evaluate(() => window.navigateHandyPage("savedTools"));
     const downloadPromise = page.waitForEvent("download");
     await page.locator(".backup-settings summary").click();
     await page.click("#exportSettingsBackup");

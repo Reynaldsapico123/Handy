@@ -5,6 +5,11 @@ const path = require("path");
 
 const root = __dirname;
 const dist = path.join(root, "dist");
+const toolPages = require("./tool-pages");
+const toolPageCssVersion = crypto.createHash("sha256")
+  .update(fs.readFileSync(path.join(root, "tool-pages.css")))
+  .digest("hex")
+  .slice(0, 12);
 
 function listFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -22,6 +27,107 @@ function minifyCss(css) {
     .trim();
 }
 
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[character]);
+}
+
+function renderToolPage(page) {
+  const canonical = `https://usehandy.online/${page.slug}/`;
+  const breadcrumbId = `${canonical}#breadcrumb`;
+  const structuredData = JSON.stringify({
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${canonical}#webpage`,
+        url: canonical,
+        name: page.title,
+        description: page.description,
+        breadcrumb: { "@id": breadcrumbId }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": breadcrumbId,
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: "https://usehandy.online/" },
+          { "@type": "ListItem", position: 2, name: page.name, item: canonical }
+        ]
+      }
+    ]
+  }).replace(/</g, "\\u003c");
+  const embedUrl = page.embedPath
+    ? `/?embed=1${page.embedPath.slice(1)}`
+    : `/?tool=${encodeURIComponent(page.toolId)}${page.mode ? `&mode=${encodeURIComponent(page.mode)}` : ""}&embed=1`;
+  const list = (items) => items.map((item) => `<li>${escapeHtml(item)}</li>`).join("\n          ");
+  const related = page.related.map((item) =>
+    `<a href="/${escapeHtml(item.slug)}/">${escapeHtml(item.name)}</a>`
+  ).join(" · ");
+  const faqs = page.faqs.map(({ question, answer }) =>
+    `<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`
+  ).join("\n      ");
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="${escapeHtml(page.description)}">
+  <meta property="og:title" content="${escapeHtml(page.title)}">
+  <meta property="og:description" content="${escapeHtml(page.description)}">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="${canonical}">
+  <meta property="og:image" content="https://usehandy.online/social-preview.svg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${escapeHtml(page.title)}">
+  <meta name="twitter:description" content="${escapeHtml(page.description)}">
+  <meta name="twitter:image" content="https://usehandy.online/social-preview.svg">
+  <title>${escapeHtml(page.title)}</title>
+  <script type="application/ld+json">${structuredData}</script>
+  <link rel="canonical" href="${canonical}">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/tool-pages.css?v=${toolPageCssVersion}">
+</head>
+<body>
+  <header class="site-header">
+    <a href="/" aria-label="UseHandy home">UseHandy</a>
+    <nav aria-label="Site navigation">
+      <a href="/">Home</a><a href="/#tools">Tools</a><a href="/travel-kit/">Travel Kit</a>
+      <a href="/learn/">Learn</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/feedback/">Feedback</a>
+    </nav>
+  </header>
+  <main>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>${escapeHtml(page.name)}</span></nav>
+    <section class="intro">
+      <p class="eyebrow">FREE ONLINE TOOL</p>
+      <h1>${escapeHtml(page.h1)}</h1>
+      <p>${escapeHtml(page.intro)}</p>
+    </section>
+    <section class="tool-area" aria-label="Interactive ${escapeHtml(page.name)}">
+      <script src="/tool-page-runtime.js"></script>
+      <iframe class="page-embed page-embed-${escapeHtml(page.slug)}" src="${escapeHtml(embedUrl)}" title="Interactive ${escapeHtml(page.name)}" loading="eager" allow="${page.mode === "scan" ? "camera" : ""}" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+    </section>
+    <section class="content-card">
+      <h2>How to use ${escapeHtml(page.name.toLowerCase())}</h2>
+      <ol>${list(page.steps)}</ol>
+    </section>
+    <section class="content-card">
+      <h2>${escapeHtml(page.supportedTitle)}</h2>
+      <p>${escapeHtml(page.supported)}</p>
+    </section>
+    <section class="content-card faq">
+      <h2>Frequently asked questions</h2>
+      ${faqs}
+    </section>
+    <nav class="related" aria-label="Related tools"><h2>Related tools</h2><p>${related}</p></nav>
+  </main>
+  <footer><a href="/">UseHandy</a> · Free everyday tools</footer>
+</body>
+</html>
+`;
+}
+
 fs.rmSync(dist, { recursive: true, force: true });
 fs.mkdirSync(dist, { recursive: true });
 
@@ -31,7 +137,9 @@ const excluded = new Set([
   ".tsupgrader",
   "dist",
   "functions",
+  "test-results",
   "tests",
+  "tool-pages.js",
   "package.json",
   "package-lock.json",
   "build.js",
@@ -60,6 +168,18 @@ for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
       legalComments: "none"
     });
     fs.writeFileSync(destination, minified.code);
+  } else if (
+    entry.name === "itinerary-notes.js"
+    || entry.name === "trip-sharing-itinerary.js"
+    || entry.name === "trip-print.js"
+  ) {
+    const contents = fs.readFileSync(source, "utf8");
+    const minified = esbuild.transformSync(contents, {
+      loader: "js",
+      minify: true,
+      legalComments: "none"
+    });
+    fs.writeFileSync(destination, minified.code);
   } else if (entry.name === "sw.js") {
     const contents = fs.readFileSync(source, "utf8")
       .replaceAll("node_modules/qrcode-generator/dist/qrcode.js", "vendor/qrcode.js")
@@ -71,6 +191,25 @@ for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     fs.copyFileSync(source, destination);
   }
 }
+
+for (const page of toolPages) {
+  const pageDirectory = path.join(dist, page.slug);
+  fs.mkdirSync(pageDirectory, { recursive: true });
+  fs.writeFileSync(path.join(pageDirectory, "index.html"), renderToolPage(page));
+}
+
+const sitemapEntries = [
+  { url: "https://usehandy.online/", changefreq: "weekly", priority: "1.0" },
+  ...toolPages.map((page) => ({
+    url: `https://usehandy.online/${page.slug}/`,
+    changefreq: "monthly",
+    priority: "0.8"
+  }))
+];
+fs.writeFileSync(
+  path.join(dist, "sitemap.xml"),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries.map((entry) => `  <url>\n    <loc>${entry.url}</loc>\n    <changefreq>${entry.changefreq}</changefreq>\n    <priority>${entry.priority}</priority>\n  </url>`).join("\n")}\n</urlset>\n`
+);
 
 const vendorDirectory = path.join(dist, "vendor");
 fs.mkdirSync(vendorDirectory, { recursive: true });

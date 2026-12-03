@@ -39,7 +39,7 @@ async function main() {
   assert.match(csp, /default-src 'self'/);
   assert.match(
     csp,
-    /connect-src 'self' https:\/\/open\.er-api\.com https:\/\/llpdsgvnhggzydbhvjjm\.supabase\.co/
+    /connect-src 'self' https:\/\/open\.er-api\.com https:\/\/llpdsgvnhggzydbhvjjm\.supabase\.co https:\/\/api\.paymongo\.com/
   );
   assert(
     !homeResponse.headers.get("content-security-policy-report-only"),

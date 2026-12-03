@@ -52,7 +52,7 @@ async function run() {
     assert.match(policy, /default-src 'self'/);
     assert.match(
       policy,
-      /connect-src 'self' https:\/\/open\.er-api\.com https:\/\/llpdsgvnhggzydbhvjjm\.supabase\.co/
+      /connect-src 'self' https:\/\/open\.er-api\.com https:\/\/llpdsgvnhggzydbhvjjm\.supabase\.co https:\/\/api\.paymongo\.com/
     );
     const permissionsPolicy = response.headers()["permissions-policy"];
     assert(permissionsPolicy, "The deployment is missing the Permissions Policy header.");
@@ -60,7 +60,7 @@ async function run() {
     assert.match(permissionsPolicy, /geolocation=\(\)/);
     assert.match(permissionsPolicy, /microphone=\(\)/);
     assert.strictEqual(await page.title(), "Handy — Everyday tools for everyone");
-    assert.strictEqual(await page.locator(".tool-card").count(), 8);
+    assert.strictEqual(await page.locator(".tool-card").count(), 10);
     const liveBuildId = await page.evaluate(() =>
       document.querySelector('meta[name="handy-build"]')?.content || "unknown"
     );
@@ -98,6 +98,25 @@ async function run() {
       await page.keyboard.press("Escape");
       await page.locator(modalSelector).waitFor({ state: "hidden" });
     }
+
+    await page.getByRole("button", { name: "Open Color Converter" }).click();
+    await page.waitForSelector("#colorModal:not([hidden])");
+    await page.fill("#hexInput", "#00ff00");
+    assert.strictEqual(await page.locator("#rgbOutput").textContent(), "0, 255, 0");
+    assert.strictEqual(await page.locator("#hslOutput").textContent(), "hsl(120, 100%, 50%)");
+    await page.keyboard.press("Escape");
+    await page.locator("#colorModal").waitFor({ state: "hidden" });
+
+    await page.evaluate(() => { window.isHandyPremium = () => true; });
+    await page.getByRole("button", { name: "Open Password Generator" }).click();
+    await page.waitForSelector("#passwordModal:not([hidden])");
+    await page.click("#generatePassword");
+    assert.strictEqual(
+      await page.locator("#generatedPassword").evaluate((output) => output.textContent.length),
+      16
+    );
+    await page.keyboard.press("Escape");
+    await page.locator("#passwordModal").waitFor({ state: "hidden" });
 
     await page.evaluate(() => window.navigateHandyPage("learn"));
     await page.click(".learn-link");

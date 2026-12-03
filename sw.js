@@ -10,6 +10,22 @@ const APP_SHELL = [
   "/world-clock",
   "/currency",
   "/qr-code",
+  "/calculator/",
+  "/unit-converter/",
+  "/bill-splitter/",
+  "/recipe-scaler/",
+  "/timer/",
+  "/world-clock/",
+  "/currency-converter/",
+  "/qr-code-generator/",
+  "/qr-code-scanner/",
+  "/password-generator/",
+  "/color-converter/",
+  "/travel-kit/",
+  "/learn/",
+  "/about/",
+  "/privacy/",
+  "/feedback/",
   "/icons/handy-192.png",
   "/icons/handy-512.png",
   "/manifest.webmanifest",
@@ -17,6 +33,7 @@ const APP_SHELL = [
   "/social-preview.svg"
 ];
 const TOOL_ASSETS = [
+  "/itinerary-notes.js",
   "/calculator.js",
   "/calculator.css",
   "/unit-converter.js",
@@ -37,6 +54,12 @@ const TOOL_ASSETS = [
   "/currency.css",
   "/qr-code.js",
   "/qr-code.css",
+  "/password-generator.js",
+  "/password-generator.html",
+  "/password-generator.css",
+  "/color-converter.js",
+  "/color-converter.html",
+  "/color-converter.css",
   "/node_modules/qrcode-generator/dist/qrcode.js",
   "/node_modules/jsqr/dist/jsQR.js"
 ];
@@ -97,7 +120,10 @@ self.addEventListener("fetch", (event) => {
             const responseBuildId = getBuildId(await response.clone().text());
             if (cachedBuildId && cachedBuildId === responseBuildId) {
               await cache.put(event.request, response.clone());
-            } else if (event.request.mode === "navigate") {
+            } else if (!responseBuildId) {
+              await cache.put(event.request, response.clone());
+            } else if (responseBuildId && event.request.mode === "navigate") {
+              if (new URL(event.request.url).searchParams.has("embed")) return response;
               const cachedPage = await cache.match(event.request);
               if (cachedPage) return cachedPage;
               const appShell = await cache.match("/");

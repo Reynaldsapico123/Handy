@@ -29,6 +29,8 @@ const targets = [
   { name: "world-clock", trigger: '#toolGrid button[aria-label="Open World Clock"]', modal: "#worldClockModal", maskDynamic: ".clock-time" },
   { name: "currency", trigger: '#toolGrid button[aria-label="Open Currency Exchange"]', modal: "#currencyModal" },
   { name: "timer", trigger: '#toolGrid button[aria-label="Open Timer and Stopwatch"]', modal: "#timerModal" },
+  { name: "password-generator", trigger: '#toolGrid button[aria-label="Open Password Generator"]', modal: "#passwordModal", premium: true },
+  { name: "color-converter", trigger: '#toolGrid button[aria-label="Open Color Converter"]', modal: "#colorModal" },
   { name: "qr-maker", trigger: '#toolGrid button[aria-label="Open QR Code Maker"]', modal: "#qrModal" },
   {
     name: "qr-scanner",
@@ -113,6 +115,7 @@ async function setTheme(page, theme) {
     await page.click("#themeToggle");
     await page.waitForTimeout(220);
   }
+  await page.locator("#toast").evaluate((toast) => toast.classList.remove("show"));
 }
 
 async function waitForPanel(page, modal) {
@@ -190,7 +193,7 @@ async function run() {
           time_last_update_utc: "2026-11-24T00:00:00Z",
           rates: {
             USD: 1, EUR: 0.75, GBP: 0.8, JPY: 150, AUD: 1.5, CAD: 1.3,
-            CHF: 0.9, CNY: 7, INR: 80, SGD: 1.3, AED: 3.6, NZD: 1.6
+            CHF: 0.9, CNY: 7, INR: 80, PHP: 58, SGD: 1.3, AED: 3.6, NZD: 1.6
           }
         })
       })
@@ -216,6 +219,7 @@ async function run() {
             (pageId) => window.navigateHandyPage(pageId),
             target.name === "guides" ? "learn" : "tools"
           );
+          if (target.premium) await page.evaluate(() => { window.isHandyPremium = () => true; });
           await page.locator(target.trigger).click();
           const modal = page.locator(target.modal);
           await modal.waitFor({ state: "visible" });

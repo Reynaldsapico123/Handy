@@ -6,12 +6,13 @@ const root = path.resolve(__dirname, "..");
 const npmCommand = process.platform === "win32" ? "npm.cmd" : "npm";
 const npxCommand = process.platform === "win32" ? "npx.cmd" : "npx";
 
-function run(command, args) {
+function run(command, args, env = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       cwd: root,
       stdio: "inherit",
-      shell: true
+      shell: true,
+      env: { ...process.env, ...env }
     });
     child.on("error", reject);
     child.on("exit", (code) => {
@@ -48,6 +49,10 @@ function capture(command, args) {
 }
 
 async function main() {
+  const branch = process.env.HANDY_DEPLOY_BRANCH || "preview-local";
+  if (branch === "main" || !/^[a-zA-Z0-9_-]{1,28}$/.test(branch)) {
+    throw new Error("This script only deploys to a Cloudflare preview branch. Use a separate reviewed production workflow for main.");
+  }
   await run(npmCommand, ["run", "build"]);
   const output = await capture(npxCommand, [
     "wrangler",
@@ -55,7 +60,7 @@ async function main() {
     "deploy",
     "dist",
     "--project-name=handy",
-    "--branch=main"
+    `--branch=${branch}`
   ]);
 
   const urlMatch = output.match(/https:\/\/[a-z0-9-]+\.handy-6on\.pages\.dev/i);
@@ -69,6 +74,7 @@ async function main() {
   const deployedAt = new Date().toISOString();
   const record = {
     url: urlMatch[0],
+    branch,
     buildId,
     deployedAt,
     primaryUrl: "https://handy-6on.pages.dev",
@@ -81,7 +87,9 @@ async function main() {
 
   console.log(`\nRecorded release:\n  URL: ${record.url}\n  Build: ${record.buildId}\n  Deployed: ${record.deployedAt}`);
   try {
-    await run(npmCommand, ["run", "smoke:cloudflare"]);
+    await run(npmCommand, ["run", "smoke:cloudflare"], {
+      HANDY_DEPLOYMENT_URL: record.url
+    });
     record.verification.status = "passed";
     record.verification.checks = [
       { name: "live-build-fingerprint", status: "passed" },

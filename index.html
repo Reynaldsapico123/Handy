@@ -13,12 +13,15 @@
   <meta property="og:title" content="Handy — Everyday tools for everyone">
   <meta property="og:description" content="Simple everyday tools for work, travel, learning, and life.">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="/social-preview.svg">
+  <meta property="og:url" content="https://usehandy.online/">
+  <meta property="og:image" content="https://usehandy.online/social-preview.svg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Handy — Everyday tools for everyone">
   <meta name="twitter:description" content="Simple everyday tools for work, travel, learning, and life.">
-  <meta name="twitter:image" content="/social-preview.svg">
+  <meta name="twitter:image" content="https://usehandy.online/social-preview.svg">
   <title>Handy — Everyday tools for everyone</title>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Handy","url":"https://usehandy.online/","description":"Simple everyday tools for work, travel, learning, and life."}</script>
+  <link rel="canonical" href="https://usehandy.online/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
@@ -27,7 +30,7 @@
   <a class="skip-link" href="#mainContent">Skip to main content</a>
   <header class="header">
     <div class="nav-shell">
-      <a class="brand" href="#" aria-label="Handy home">
+      <a class="brand" href="/" aria-label="Handy home">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24"><path d="M7.2 12.2V7.4a1.7 1.7 0 0 1 3.4 0v3.2-5.1a1.7 1.7 0 0 1 3.4 0v5.1-3.7a1.7 1.7 0 0 1 3.4 0v4.9-2.4a1.7 1.7 0 0 1 3.4 0v4.7c0 5-3.3 8.2-8.2 8.2h-.8a8.2 8.2 0 0 1-7.7-5.4l-.8-2.2a1.9 1.9 0 0 1 3.5-1.5l.4 1Z"/></svg>
         </span>
@@ -35,11 +38,13 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary navigation">
-        <a class="active" href="#home" data-handy-page-link="home">Home</a>
-        <a href="#tools" data-handy-page-link="tools">Tools</a>
-        <a href="#travelKit" data-handy-page-link="travelKit">Travel Kit</a>
-        <a href="#learn" data-handy-page-link="learn">Learn</a>
-        <a href="#feedback" data-handy-page-link="feedback">Feedback</a>
+        <a class="active" href="/">Home</a>
+        <a href="/#tools">Tools</a>
+        <a href="/travel-kit/">Travel Kit</a>
+        <a href="/learn/">Learn</a>
+        <a href="/about/">About</a>
+        <a href="/privacy/">Privacy</a>
+        <a href="/feedback/">Feedback</a>
       </nav>
 
       <div class="nav-actions">
@@ -57,12 +62,14 @@
       </div>
     </div>
     <nav class="mobile-menu" id="mobileMenu" aria-label="Mobile navigation" hidden>
-      <a class="active" href="#home" data-handy-page-link="home">Home</a>
-      <a href="#tools" data-handy-page-link="tools">Tools</a>
-      <a href="#travelKit" data-handy-page-link="travelKit">Travel Kit</a>
+      <a class="active" href="/">Home</a>
+      <a href="/#tools">Tools</a>
+      <a href="/travel-kit/">Travel Kit</a>
       <a href="#savedTools" data-handy-page-link="savedTools">Shortcuts</a>
-      <a href="#learn" data-handy-page-link="learn">Learn</a>
-      <a href="#feedback" data-handy-page-link="feedback">Feedback</a>
+      <a href="/learn/">Learn</a>
+      <a href="/about/">About</a>
+      <a href="/privacy/">Privacy</a>
+      <a href="/feedback/">Feedback</a>
     </nav>
   </header>
 
@@ -208,7 +215,41 @@
           </div>
           <button class="card-arrow" type="button" aria-label="Open QR Code Maker">→</button>
         </article>
+        <article class="tool-card" data-category="utilities" data-name="password generator">
+          <div class="tool-icon purple">
+            <svg viewBox="0 0 24 24"><path d="M12 2L2 7v10h3V7zm5.5 5.5l2.5 3.01L17 5l-1.5 2.01L14 9.5l1.5 1.5zm-8 5.5L9 12.5l2.5 3.01L14 8l-1.5 2.01L11 13.5z"/></svg>
+          </div>
+          <div class="tool-body">
+            <h3>Password Generator</h3>
+            <p>Create strong, random passwords</p>
+          </div>
+          <button class="card-arrow" type="button" aria-label="Open Password Generator">→</button>
+        </article>
+        <article class="tool-card" data-category="utilities" data-name="color converter">
+          <div class="tool-icon orange">
+            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zM4.98 8.74l.01.01L9 5.91l5.01 1.55L14.03 11H13v2h1v-2h-2.97l-.01.01L9 14.08l-5.01-1.55L4.98 9.34l.01-.01z"/></svg>
+          </div>
+          <div class="tool-body">
+            <h3>Color Converter</h3>
+            <p>Convert colors between formats</p>
+          </div>
+          <button class="card-arrow" type="button" aria-label="Open Color Converter">→</button>
+        </article>
       </div>
+      <nav class="tool-seo-directory" aria-label="Individual tool pages">
+        <span>Explore tools:</span>
+        <a href="/calculator/">Calculator</a>
+        <a href="/unit-converter/">Unit Converter</a>
+        <a href="/bill-splitter/">Bill Splitter</a>
+        <a href="/recipe-scaler/">Recipe Scaler</a>
+        <a href="/timer/">Timer</a>
+        <a href="/world-clock/">World Clock</a>
+        <a href="/currency-converter/">Currency Converter</a>
+        <a href="/qr-code-generator/">QR Code Generator</a>
+        <a href="/qr-code-scanner/">QR Code Scanner</a>
+        <a href="/password-generator/">Password Generator</a>
+        <a href="/color-converter/">Color Converter</a>
+      </nav>
       <details class="tool-customizer" id="toolCustomizer">
         <summary>Customize tools</summary>
         <p>Choose which tools appear and move them into your preferred order.</p>
@@ -227,22 +268,6 @@
           </button>
         </div>
         <p class="personalization-preset-status" id="personalizationPresetStatus" role="status" aria-live="polite">Using your custom layout.</p>
-        <fieldset class="mobile-quick-actions-editor">
-          <legend>Mobile quick actions</legend>
-          <p>Choose up to three actions for the bottom navigation.</p>
-          <div class="mobile-quick-action-fields">
-            <label>Position 1
-              <select id="mobileQuickAction1" class="mobile-quick-action-select"></select>
-            </label>
-            <label>Position 2
-              <select id="mobileQuickAction2" class="mobile-quick-action-select"></select>
-            </label>
-            <label>Position 3
-              <select id="mobileQuickAction3" class="mobile-quick-action-select"></select>
-            </label>
-          </div>
-          <button type="button" id="resetMobileQuickActions" class="mobile-quick-actions-reset">Reset mobile actions</button>
-        </fieldset>
         <div class="tool-customizer-list" id="toolCustomizerList"></div>
         <div class="tool-customizer-actions">
           <button type="button" id="resetToolLayout">Reset layout</button>
@@ -255,7 +280,7 @@
         <div>
           <p class="section-kicker">YOUR TRIP WORKSPACE</p>
           <h2>Travel Kit</h2>
-          <p class="travel-kit-intro">Save up to 10 trips on this device. Open each trip’s currency, destination time, travel units, or QR code; its QR includes the trip details you choose to share.</p>
+          <p class="travel-kit-intro">Save up to 10 trips on this device per account (50 with Premium). Signed-out trips stay separate, and Handy asks before importing them into an account. Open each trip’s currency, destination time, travel units, or QR code; its QR includes the trip details you choose to share.</p>
         </div>
         <div class="travel-kit-heading-action">
           <button type="button" class="arrival-mode-toggle" id="arrivalModeToggle" aria-expanded="false" aria-controls="arrivalMode" disabled>
@@ -344,8 +369,8 @@
         <aside class="travel-kit-empty" id="travelKitEmpty" hidden>
           <strong>Plan your first trip</strong>
           <ol>
-            <li>Enter the trip name and destination, then save it.</li>
-            <li>Add checklist items and timeline events to your saved trip.</li>
+            <li>Enter a trip name and destination; you can add checklist items before saving.</li>
+            <li>Save the trip to keep the checklist, timeline, and budget together.</li>
             <li>Set a budget and update your trip details anytime.</li>
           </ol>
           <button type="button" id="startFirstTravelKit">Start a trip</button>
@@ -377,6 +402,7 @@
                 <option value="CHF">CHF — Swiss Franc</option>
                 <option value="CNY">CNY — Chinese Yuan</option>
                 <option value="INR">INR — Indian Rupee</option>
+                <option value="PHP">PHP — Philippine Peso</option>
                 <option value="SGD">SGD — Singapore Dollar</option>
                 <option value="AED">AED — UAE Dirham</option>
                 <option value="NZD">NZD — New Zealand Dollar</option>
@@ -394,6 +420,7 @@
                 <option value="CHF">CHF — Swiss Franc</option>
                 <option value="CNY">CNY — Chinese Yuan</option>
                 <option value="INR">INR — Indian Rupee</option>
+                <option value="PHP">PHP — Philippine Peso</option>
                 <option value="SGD">SGD — Singapore Dollar</option>
                 <option value="AED">AED — UAE Dirham</option>
                 <option value="NZD">NZD — New Zealand Dollar</option>
@@ -404,6 +431,7 @@
               <select id="travelKitTimeZone">
                 <option value="Asia/Tokyo">Tokyo</option>
                 <option value="Asia/Singapore">Singapore</option>
+                <option value="Asia/Manila">Manila</option>
                 <option value="Asia/Dubai">Dubai</option>
                 <option value="Asia/Kolkata">New Delhi</option>
                 <option value="Europe/London">London</option>
@@ -432,6 +460,30 @@
             Optional note or link for the trip QR code
             <textarea id="travelKitQrNote" maxlength="500" rows="2" placeholder="Meeting point, itinerary link, or useful note" enterkeyhint="done"></textarea>
           </label>
+          <section class="itinerary-notes-section" aria-labelledby="itineraryNotesHeading">
+            <h3 id="itineraryNotesHeading">Itinerary notes</h3>
+            <label class="itinerary-notes-label" for="itineraryNotesInput">Notes for this trip</label>
+            <textarea id="itineraryNotesInput" class="itinerary-notes-input" maxlength="2000" rows="4" placeholder="Add trip details, dates, places to visit..." disabled></textarea>
+            <div class="itinerary-notes-actions">
+              <button type="button" id="saveTripNotes" disabled>Save notes</button>
+              <button type="button" id="clearTripNotes" disabled>Clear notes</button>
+            </div>
+            <p class="itinerary-notes-status" id="itineraryNotesStatus" role="status" aria-live="polite">
+              Save or select a trip to add notes.
+            </p>
+            <div class="itinerary-display" id="displayedItineraryNotes" role="region" aria-label="Saved itinerary notes" aria-live="polite" hidden></div>
+          </section>
+          <section class="itinerary-days-section" id="itineraryDaysContainer" aria-labelledby="itineraryDaysHeading" hidden>
+            <div class="itinerary-days-heading">
+              <div>
+                <h3 id="itineraryDaysHeading">Itinerary days</h3>
+                <p id="dayLimitMessage" class="itinerary-days-limit" role="status" aria-live="polite"></p>
+              </div>
+              <button type="button" class="itinerary-days-add" id="addDayBtn" disabled>Add a day</button>
+            </div>
+            <p class="itinerary-days-status" id="itineraryDaysStatus" role="status" aria-live="polite"></p>
+            <ol class="days-list" id="itineraryDaysList"></ol>
+          </section>
           <div class="travel-checklist" id="travelChecklist">
             <div class="travel-checklist-heading">
               <h3>Trip checklist</h3>
@@ -458,7 +510,7 @@
             </div>
             <ul class="travel-checklist-list" id="travelChecklistList"></ul>
             <p class="travel-checklist-status" id="travelChecklistStatus" role="status" aria-live="polite">
-              Save the trip before adding checklist items.
+              Add checklist items now; they’ll be saved with the trip when you save it.
             </p>
           </div>
           <div class="travel-itinerary" id="travelItinerary">
@@ -511,6 +563,7 @@
                   <option value="CHF">CHF</option>
                   <option value="CNY">CNY</option>
                   <option value="INR">INR</option>
+                  <option value="PHP">PHP</option>
                   <option value="SGD">SGD</option>
                   <option value="AED">AED</option>
                   <option value="NZD">NZD</option>
@@ -566,7 +619,7 @@
           </div>
           <p class="travel-kit-status" id="travelKitStatus" role="status" aria-live="polite"></p>
           <p class="travel-kit-status" id="travelKitCloudStatus" role="status" aria-live="polite">
-            Save trips on this device, then open Account to enable automatic cloud backup.
+            Trips are kept separate per account and while signed out. Open Account to sync the signed-in account’s trips.
           </p>
         </form>
         <div class="travel-kit-open">
@@ -581,6 +634,10 @@
             <button type="button" id="qrSharedTrip" disabled>Create share QR</button>
             <button type="button" id="printSharedTrip" disabled>Print / Save PDF</button>
           </div>
+          <label class="travel-print-notes-option" for="printTripNotes">
+            <input id="printTripNotes" type="checkbox" disabled>
+            Include trip, timeline, and itinerary notes in print (off by default)
+          </label>
           <div class="travel-secure-share">
             <label for="secureTripExpiry">Revocable link expiry</label>
             <select id="secureTripExpiry" disabled>
@@ -592,6 +649,10 @@
             <button type="button" id="createSecureTripLink" disabled>Create revocable link</button>
             <button type="button" id="revokeSecureTripLink" disabled>Revoke link</button>
           </div>
+          <label class="travel-share-notes-option" for="shareActivityNotes">
+            <input id="shareActivityNotes" type="checkbox" disabled>
+            Include day and activity notes in this link (off by default)
+          </label>
           <div class="travel-secure-link-row" id="secureTripLinkRow" hidden>
             <label for="secureTripLinkUrl">Your revocable trip link</label>
             <div>
@@ -600,7 +661,7 @@
             </div>
           </div>
           <p class="travel-share-status" id="travelShareStatus" role="status" aria-live="polite">
-            Revocable links need the trip owner to sign in; viewers do not. They share only the trip summary.
+            Revocable links need the trip owner to sign in; viewers do not. Choose whether to include itinerary notes.
           </p>
         </div>
       </div>
@@ -720,9 +781,33 @@
           <p class="section-kicker">SMARTER EVERY DAY</p>
           <h2>Little guides for everyday wins</h2>
           <p>Learn practical tips on saving money, managing time, and making daily life easier.</p>
-          <a href="#" class="learn-link">Explore guides <span>→</span></a>
+          <a href="/learn/" class="learn-link">Explore guides <span>→</span></a>
         </div>
       </div>
+    </section>
+    <section class="about-section handy-page" id="about" data-handy-page="about">
+      <header class="about-header">
+        <p class="section-kicker">ABOUT HANDY</p>
+        <h1>Everyday help, all in one place.</h1>
+        <p>Handy brings practical tools for calculations, planning, travel, and everyday tasks together in one easy-to-use website. Use the tools on this device, and choose whether to create an account for cloud sync.</p>
+      </header>
+      <div class="about-feature-grid">
+        <article class="about-card">
+          <h2>Built for everyday tasks</h2>
+          <p>Open a tool when you need it, enter the values you want to work with, and review or copy the result. Search and favorites help you find tools quickly.</p>
+        </article>
+        <article class="about-card">
+          <h2>Plan trips with Travel Kit</h2>
+          <p>Keep a trip’s destination, dates, currency, packing checklist, itinerary, and budget together. Each account and signed-out device use a separate trip list; Handy asks before importing signed-out trips into an account.</p>
+        </article>
+      </div>
+      <section class="about-privacy" aria-labelledby="aboutPrivacyTitle">
+        <h2 id="aboutPrivacyTitle">Privacy &amp; your data</h2>
+        <p>Most tools work without an account. Handy keeps tool preferences and saved details in your browser. If you sign in and enable sync, selected trips and settings are stored with your account. QR images and camera frames are processed on your device; currency exchange requests rates from open.er-api.com.</p>
+        <p>Read the detailed privacy and local-data information below, including controls for clearing data stored by Handy on this device.</p>
+        <div id="aboutPrivacyMount"></div>
+      </section>
+      <a class="about-guides-link" href="/learn/">Browse the step-by-step guides <span aria-hidden="true">→</span></a>
     </section>
     <section class="feedback-page handy-page" id="feedback" data-handy-page="feedback" tabindex="-1">
       <div class="feedback-page-shell">
@@ -732,7 +817,7 @@
             <h1>Share feedback</h1>
             <p>Choose a rating and tell us what was helpful or what we should fix.</p>
           </div>
-          <a class="feedback-back" href="#home">Back to Home</a>
+          <a class="feedback-back" href="/">Back to Home</a>
         </header>
         <form id="handyCloudFeedbackForm" class="feedback-page-form" novalidate>
           <fieldset class="feedback-rating">
@@ -767,17 +852,18 @@
 
   <footer>
     <div class="footer-main">
-      <a class="brand footer-brand" href="#"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.2 12.2V7.4a1.7 1.7 0 0 1 3.4 0v3.2-5.1a1.7 1.7 0 0 1 3.4 0v5.1-3.7a1.7 1.7 0 0 1 3.4 0v4.9-2.4a1.7 1.7 0 0 1 3.4 0v4.7c0 5-3.3 8.2-8.2 8.2h-.8a8.2 8.2 0 0 1-7.7-5.4l-.8-2.2a1.9 1.9 0 0 1 3.5-1.5l.4 1Z"/></svg></span><span>Handy</span></a>
+      <a class="brand footer-brand" href="/"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.2 12.2V7.4a1.7 1.7 0 0 1 3.4 0v3.2-5.1a1.7 1.7 0 0 1 3.4 0v5.1-3.7a1.7 1.7 0 0 1 3.4 0v4.9-2.4a1.7 1.7 0 0 1 3.4 0v4.7c0 5-3.3 8.2-8.2 8.2h-.8a8.2 8.2 0 0 1-7.7-5.4l-.8-2.2a1.9 1.9 0 0 1 3.5-1.5l.4 1Z"/></svg></span><span>Handy</span></a>
       <p>Useful tools for everyday life.</p>
     </div>
     <details class="privacy-panel" id="privacyPanel">
-      <summary>Privacy &amp; local data</summary>
+      <summary>Detailed privacy notice &amp; local data controls</summary>
       <div class="privacy-content">
         <p>Handy stores favorites, recent tools, theme, layout, timer, currency, world-clock, meeting-planner, unit preferences, Unit Converter favorites/recent conversions, Currency favorites/recent conversions, and saved QR templates on this device. Calculator history, QR text, and up to 10 recent QR scans may also remain in browser storage. QR templates and scan history are excluded from settings backups and can be cleared locally.</p>
-        <p>When you sign in and sync, Handy stores your saved trips and backed-up settings with your account, plus up to five previous cloud versions for recovery. Only your account can read those versions. Clearing local data does not delete cloud copies.</p>
+        <p>When you sign in and sync, Handy stores that account’s saved trips and backed-up settings with the account, plus up to five previous cloud versions for recovery. Trips saved while signed out remain separate unless you confirm an import. Only your account can read those versions. Clearing local data does not delete cloud copies.</p>
         <p>When you choose to send feedback, your rating, category, details, and app build are stored privately with your signed-in account.</p>
         <p>QR images and camera frames are processed on this device. Camera access starts only when you choose it and stops when the QR panel closes or the tab is hidden.</p>
         <p>Currency exchange requests the latest USD exchange rates from open.er-api.com. Handy caches app files and saved currency rates for offline use. QR and calculator work does not send its content to a server.</p>
+        <p>Handy does not currently run advertising scripts or ad tracking.</p>
         <button type="button" id="clearLocalData" class="privacy-clear-button">Clear Handy local data</button>
         <p class="privacy-status" id="privacyStatus" role="status" aria-live="polite"></p>
         <section class="feedback-panel" aria-labelledby="feedbackTitle">
@@ -833,21 +919,6 @@
     </details>
   </footer>
 
-  <nav class="mobile-bottom-nav" aria-label="Quick navigation">
-    <a href="#" aria-label="Home" data-mobile-nav="home">
-      <span aria-hidden="true">⌂</span>
-      <span>Home</span>
-    </a>
-    <button type="button" data-mobile-nav="scan">
-      <span aria-hidden="true">▦</span>
-      <span>Scan QR</span>
-    </button>
-    <button type="button" data-mobile-nav="favorite">
-      <span aria-hidden="true">★</span>
-      <span id="mobileFavoriteNavLabel">Saved</span>
-    </button>
-  </nav>
-
   <article class="print-trip-summary" id="printTripSummary" aria-hidden="true">
     <header>
       <p>HANDY TRIP SUMMARY</p>
@@ -868,6 +939,10 @@
     <section>
       <h2>Timeline</h2>
       <ol id="printTripTimeline"></ol>
+    </section>
+    <section class="print-trip-itinerary">
+      <h2>Day-by-day itinerary</h2>
+      <ol id="printTripDays"></ol>
     </section>
     <section id="printTripNoteSection">
       <h2>Trip note</h2>
@@ -1018,7 +1093,7 @@
               <div class="account-plan-heading">
                 <div>
                   <p class="account-plan-eyebrow">YOUR PLAN</p>
-                  <h3 id="accountProTitle">Handy Pro</h3>
+                  <h3 id="accountProTitle">Handy Premium</h3>
                 </div>
                 <span class="account-plan-badge" id="accountPlanBadge">FREE</span>
               </div>
@@ -1032,17 +1107,78 @@
                 Refresh Premium status
               </button>
               <div id="accountProUpgradeSection">
-                <p class="account-plan-description">We’re exploring practical travel upgrades while keeping Handy’s everyday tools free.</p>
-                <p class="account-plan-feature-label">Possible Premium benefits</p>
+                <p class="account-plan-description">Keep more plans together and spend less time managing backups.</p>
                 <ul class="account-plan-benefits">
-                  <li>Automatic trip backups across devices</li>
-                  <li>More saved-trip capacity</li>
-                  <li>More flexible trip-sharing options</li>
+                  <li>
+                    <strong>Up to 50 saved trips</strong>
+                    <span>Free includes 10, so Premium gives you room for five times as many plans.</span>
+                  </li>
+                  <li>
+                    <strong>Automatic cloud backup</strong>
+                    <span>Keep supported trips and settings backed up across your devices.</span>
+                  </li>
+                  <li>
+                    <strong>Early access to new tools</strong>
+                    <span>Get new tools and features before free users.</span>
+                  </li>
                 </ul>
-                <p class="account-plan-note">Premium activates after Gumroad confirms an active membership for your verified Handy email.</p>
+                <p class="account-plan-note">Use the same email as your verified Handy account. Premium activates after the payment provider confirms your purchase.</p>
+                <div class="account-checkout-handoff" id="accountCheckoutHandoff" hidden>
+                  <div class="account-checkout-handoff-heading">
+                    <strong>Secure checkout</strong>
+                    <span class="account-checkout-provider" id="accountCheckoutProvider"></span>
+                  </div>
+                  <p id="accountCheckoutHandoffMessage"></p>
+                </div>
                 <p class="account-plan-note" id="accountProCheckoutStatus" role="status" aria-live="polite">
                   Premium plans and secure checkout are not configured yet.
                 </p>
+                <div id="accountPaymongoDetails" hidden>
+                  <p class="account-plan-note">PayMongo is in test mode only. Test payments do not charge real money; do not enter real card details.</p>
+                  <label class="account-field" for="accountPremiumPaymentOption">
+                    Payment option
+                    <select id="accountPremiumPaymentOption">
+                      <option value="subscription-card">Visa or Mastercard — ₱99/month</option>
+                      <option value="subscription-maya">Maya — ₱99/month</option>
+                      <option value="gcash-30-days">GCash — ₱99 for 30 days, no auto-renewal</option>
+                    </select>
+                  </label>
+                  <div class="account-billing-grid">
+                    <label class="account-field" for="accountBillingFirstName">
+                      First name
+                      <input id="accountBillingFirstName" type="text" autocomplete="given-name" maxlength="80" required>
+                    </label>
+                    <label class="account-field" for="accountBillingLastName">
+                      Last name
+                      <input id="accountBillingLastName" type="text" autocomplete="family-name" maxlength="80" required>
+                    </label>
+                  </div>
+                  <label class="account-field" for="accountBillingPhone">
+                    Phone number (optional)
+                    <input id="accountBillingPhone" type="tel" autocomplete="tel" inputmode="tel" maxlength="16" pattern="\+?[0-9]{7,15}">
+                  </label>
+                  <div id="accountCardDetails" hidden>
+                    <label class="account-field" for="accountCardNumber">
+                      Card number
+                      <input id="accountCardNumber" type="text" inputmode="numeric" autocomplete="cc-number" maxlength="19" pattern="[0-9 ]{12,23}">
+                    </label>
+                    <div class="account-billing-grid">
+                      <label class="account-field" for="accountCardExpiryMonth">
+                        Expiry month
+                        <input id="accountCardExpiryMonth" type="text" inputmode="numeric" autocomplete="cc-exp-month" maxlength="2" pattern="0?[1-9]|1[0-2]">
+                      </label>
+                      <label class="account-field" for="accountCardExpiryYear">
+                        Expiry year
+                        <input id="accountCardExpiryYear" type="text" inputmode="numeric" autocomplete="cc-exp-year" maxlength="4" pattern="[0-9]{4}">
+                      </label>
+                      <label class="account-field" for="accountCardCvc">
+                        Security code
+                        <input id="accountCardCvc" type="password" inputmode="numeric" autocomplete="cc-csc" maxlength="4" pattern="[0-9]{3,4}">
+                      </label>
+                    </div>
+                    <p class="account-plan-note">Card details are sent directly from your browser to PayMongo and are not sent to or stored by Handy. Use PayMongo test card details only.</p>
+                  </div>
+                </div>
                 <button type="button" class="account-primary account-plan-coming-soon" id="accountProCheckout" disabled>
                   Checking secure checkout…
                 </button>
@@ -1050,7 +1186,7 @@
             </section>
             <section class="account-overview-sync">
               <p class="account-sync-help" id="accountSyncModeText">
-                Saved trip and checklist changes back up automatically after you sign in. Use Sync settings &amp; trips for other settings.
+                Use Sync settings &amp; trips to back up your account. Premium adds automatic cloud backup for trips and settings after you sign in.
               </p>
               <p class="account-sync-last" id="accountLastSynced" role="status" aria-live="polite">
                 Last synced on this device: Not yet.
@@ -1262,6 +1398,74 @@
   <div id="qrCodeMount"></div>
   <div id="billSplitterMount"></div>
   <div id="recipeScalerMount"></div>
+  <div id="passwordMount"></div>
+  <div id="colorMount"></div>
+  <div class="tool-modal day-planner-modal" id="dayPlannerModal" role="dialog" aria-modal="true" aria-labelledby="dayPlannerTitle" hidden>
+    <div class="modal-backdrop" data-close-day-planner></div>
+    <section class="day-planner-panel">
+      <header class="day-planner-header">
+        <div>
+          <p class="section-kicker">TRIP ITINERARY</p>
+          <h2 id="dayPlannerTitle">Add a day</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-day-planner aria-label="Close day planner">×</button>
+      </header>
+      <form id="dayPlannerForm">
+        <label id="dayTitleField" class="day-planner-field" for="newDayTitle">
+          Day title
+          <input type="text" id="newDayTitle" maxlength="80" placeholder="Beach day">
+        </label>
+        <label id="dayDateField" class="day-planner-field" for="newDayDate">
+          Date
+          <input type="date" id="newDayDate">
+        </label>
+        <label class="day-planner-field" for="newDayNotes">
+          Activities and notes
+          <textarea id="newDayNotes" maxlength="2000" rows="5" placeholder="Places to visit, activities, reservations..."></textarea>
+        </label>
+        <p class="day-planner-status" id="dayPlannerStatus" role="status" aria-live="polite"></p>
+        <div class="day-planner-actions">
+          <button type="submit" class="day-planner-save" id="saveDayBtn">Save day</button>
+          <button type="button" class="day-planner-cancel" data-close-day-planner>Cancel</button>
+        </div>
+      </form>
+    </section>
+  </div>
+  <div class="tool-modal day-planner-modal" id="itineraryItemModal" role="dialog" aria-modal="true" aria-labelledby="itineraryItemTitle" hidden>
+    <div class="modal-backdrop" data-close-itinerary-item></div>
+    <section class="day-planner-panel">
+      <header class="day-planner-header">
+        <div>
+          <p class="section-kicker">ITINERARY ACTIVITY</p>
+          <h2 id="itineraryItemTitle">Add an activity</h2>
+        </div>
+        <button class="modal-close" type="button" data-close-itinerary-item aria-label="Close activity planner">×</button>
+      </header>
+      <form id="itineraryItemForm">
+        <label class="day-planner-field" for="itineraryItemName">
+          Activity
+          <input type="text" id="itineraryItemName" maxlength="80" placeholder="Museum visit" required>
+        </label>
+        <label class="day-planner-field" for="itineraryItemTime">
+          Time
+          <input type="time" id="itineraryItemTime">
+        </label>
+        <label class="day-planner-field" for="itineraryItemLocation">
+          Location
+          <input type="text" id="itineraryItemLocation" maxlength="100" placeholder="Place or address">
+        </label>
+        <label class="day-planner-field" for="itineraryItemNotes">
+          Notes
+          <textarea id="itineraryItemNotes" maxlength="500" rows="3" placeholder="Reservation, ticket, or reminder"></textarea>
+        </label>
+        <p class="day-planner-status" id="itineraryItemStatus" role="status" aria-live="polite"></p>
+        <div class="day-planner-actions">
+          <button type="submit" class="day-planner-save" id="saveItineraryItemBtn">Save activity</button>
+          <button type="button" class="day-planner-cancel" data-close-itinerary-item>Cancel</button>
+        </div>
+      </form>
+    </section>
+  </div>
   <aside class="update-notice" id="updateNotice" role="status" aria-live="polite" aria-atomic="true" hidden>
     <span>A Handy update is ready.</span>
     <div class="update-notice-actions">
@@ -1270,6 +1474,7 @@
     </div>
   </aside>
   <script src="script.js"></script>
+  <script src="itinerary-notes.js"></script>
   <script src="modal-accessibility.js"></script>
 </body>
 </html>

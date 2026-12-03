@@ -11,7 +11,11 @@
     "#qrModal",
     "#commandPalette",
     "#welcomeModal",
-    "#accountModal"
+    "#accountModal",
+    "#passwordModal",
+    "#colorModal",
+    "#dayPlannerModal",
+    "#itineraryItemModal"
   ];
   const closeButtonSelector = [
     "[data-close-modal]",
@@ -25,7 +29,11 @@
     "[data-close-qr]",
     "[data-close-command]",
     "[data-close-welcome]",
-    "[data-close-account]"
+    "[data-close-account]",
+    "[data-close-password]",
+    "[data-close-color]",
+    "[data-close-day-planner]",
+    "[data-close-itinerary-item]"
   ].join(", ");
 
   let activeModal = null;

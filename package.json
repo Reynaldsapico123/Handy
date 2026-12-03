@@ -22,7 +22,7 @@
     "smoke:browsers": "node tests/browser-compatibility.js",
     "health:production": "node tests/production-health.js",
     "monitor:deployment": "node tests/deployment-monitor.js",
-    "preview": "python -m http.server 4175 --bind 127.0.0.1 --directory dist",
+    "preview": "node tests/preview-server.js",
     "deploy:cloudflare": "node tests/deploy-and-record.js",
     "deploy": "npm run deploy:cloudflare",
     "verify:deployment": "node tests/deployed-smoke.js"

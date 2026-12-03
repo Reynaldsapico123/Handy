@@ -32,6 +32,7 @@ async function initializeCurrency() {
     ["CHF", "Swiss Franc"],
     ["CNY", "Chinese Yuan"],
     ["INR", "Indian Rupee"],
+    ["PHP", "Philippine Peso"],
     ["SGD", "Singapore Dollar"],
     ["AED", "UAE Dirham"],
     ["NZD", "New Zealand Dollar"]
@@ -47,6 +48,7 @@ async function initializeCurrency() {
     CHF: 0.88,
     CNY: 7.26,
     INR: 83.5,
+    PHP: 57,
     SGD: 1.34,
     AED: 3.6725,
     NZD: 1.66
@@ -171,9 +173,18 @@ async function initializeCurrency() {
         const rate = saved.rates[code];
         if (typeof rate === "number" && Number.isFinite(rate) && rate > 0) savedRates[code] = rate;
       });
-      if (currencies.some(([code]) => !Number.isFinite(savedRates[code]))) return null;
+      if (saved.rates.PHP !== undefined && !Number.isFinite(savedRates.PHP)) return null;
+      if (currencies.some(([code]) =>
+        code !== "PHP" && !Number.isFinite(savedRates[code])
+      )) return null;
+      const phpUsesReferenceRate = !Number.isFinite(savedRates.PHP);
+      if (phpUsesReferenceRate) savedRates.PHP = fallbackRates.PHP;
       savedRates.USD = 1;
-      return { rates: savedRates, updatedAt: saved.updatedAt };
+      return {
+        rates: savedRates,
+        updatedAt: saved.updatedAt,
+        phpUsesReferenceRate: saved.phpUsesReferenceRate === true || phpUsesReferenceRate
+      };
     } catch (error) {
       console.error("Could not read saved currency rates.", error);
       return null;
@@ -185,6 +196,7 @@ async function initializeCurrency() {
   let liveRatesAvailable = Boolean(savedLiveRates);
   let liveRatesPersisted = Boolean(savedLiveRates);
   let liveRatesUpdatedAt = savedLiveRates?.updatedAt || null;
+  let phpUsesReferenceRate = savedLiveRates?.phpUsesReferenceRate || false;
   let fetchedLiveRatesThisSession = false;
   let loadingRates = false;
 
@@ -260,13 +272,15 @@ async function initializeCurrency() {
 
   function showAvailableRatesStatus(prefix) {
     const source = liveRatesPersisted ? "saved rates" : "previously loaded rates";
+    const phpRate = phpUsesReferenceRate ? " · PHP uses a reference rate" : "";
     const updated = liveRatesUpdatedAt ? ` · Updated ${formatUpdatedAt(liveRatesUpdatedAt)}` : "";
     const age = liveRatesUpdatedAt ? ` · ${formatRateAge(liveRatesUpdatedAt)}` : "";
-    status.textContent = `${prefix} · Using ${source}${updated}${age}`;
+    status.textContent = `${prefix} · Using ${source}${phpRate}${updated}${age}`;
   }
 
   if (savedLiveRates) {
-    status.textContent = `Saved rates · Updated ${formatUpdatedAt(savedLiveRates.updatedAt)}`;
+    const phpRate = phpUsesReferenceRate ? " · PHP uses a reference rate" : "";
+    status.textContent = `Saved rates${phpRate} · Updated ${formatUpdatedAt(savedLiveRates.updatedAt)}`;
   }
 
   async function loadLiveRates() {
@@ -307,6 +321,7 @@ async function initializeCurrency() {
 
       rates = supportedRates;
       liveRatesAvailable = true;
+      phpUsesReferenceRate = false;
       fetchedLiveRatesThisSession = true;
       liveRatesUpdatedAt = data.time_last_update_utc || new Date().toISOString();
       try {

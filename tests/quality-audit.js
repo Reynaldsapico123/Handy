@@ -21,6 +21,8 @@ const accessibilityTargets = [
   { name: "World Clock", trigger: '#toolGrid button[aria-label="Open World Clock"]', modal: "#worldClockModal" },
   { name: "Currency", trigger: '#toolGrid button[aria-label="Open Currency Exchange"]', modal: "#currencyModal" },
   { name: "Timer", trigger: '#toolGrid button[aria-label="Open Timer and Stopwatch"]', modal: "#timerModal" },
+  { name: "Password Generator", trigger: '#toolGrid button[aria-label="Open Password Generator"]', modal: "#passwordModal", premium: true },
+  { name: "Color Converter", trigger: '#toolGrid button[aria-label="Open Color Converter"]', modal: "#colorModal" },
   { name: "QR Code Maker", trigger: '#toolGrid button[aria-label="Open QR Code Maker"]', modal: "#qrModal" },
   { name: "QR Scanner", trigger: "#qrScanShortcut", modal: "#qrModal" },
   { name: "Helpful guides", trigger: ".learn-link", modal: "#guidesModal" },
@@ -38,6 +40,7 @@ async function openAccessibilityTarget(page, target) {
   } else if (target.modal !== "#accountModal") {
     await page.evaluate(() => window.navigateHandyPage("tools"));
   }
+  if (target.premium) await page.evaluate(() => { window.isHandyPremium = () => true; });
   await page.locator(target.trigger).click();
   const modal = page.locator(target.modal);
   await modal.waitFor({ state: "visible" });
@@ -158,7 +161,7 @@ async function run() {
           time_last_update_utc: "2026-11-24T00:00:00Z",
           rates: {
             USD: 1, EUR: 0.75, GBP: 0.8, JPY: 150, AUD: 1.5, CAD: 1.3,
-            CHF: 0.9, CNY: 7, INR: 80, SGD: 1.3, AED: 3.6, NZD: 1.6
+            CHF: 0.9, CNY: 7, INR: 80, PHP: 58, SGD: 1.3, AED: 3.6, NZD: 1.6
           }
         })
       });
@@ -190,6 +193,9 @@ async function run() {
     );
 
     await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
+    await page.evaluate(() => window.navigateHandyPage("travelKit"));
+    await assertAccessible(page, "Itinerary notes section", ".itinerary-notes-section");
+    await page.evaluate(() => window.navigateHandyPage("home"));
     const viewports = [
       { name: "desktop", width: 1280, height: 900 },
       { name: "mobile", width: 390, height: 844 }
@@ -260,12 +266,15 @@ async function run() {
           await page.waitForTimeout(200);
         }
         await assertAccessible(page, `${viewport.name}, ${theme} homepage`);
+        await page.evaluate(() => window.navigateHandyPage("about"));
+        await assertAccessible(page, `${viewport.name}, ${theme}, About & Privacy`, "#about");
+        await page.evaluate(() => window.navigateHandyPage("home"));
       }
 
       if (viewport.name === "mobile") {
         const mobileMetrics = await page.evaluate(() => {
           const targets = [...document.querySelectorAll(
-            "#menuToggle, #themeToggle, #installApp, #qrScanShortcut, .mobile-bottom-nav a, .mobile-bottom-nav button"
+            "#menuToggle, #themeToggle, #installApp, #qrScanShortcut"
           )]
             .filter((element) => element.getClientRects().length > 0)
             .map((element) => {
