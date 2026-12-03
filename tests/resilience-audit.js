@@ -106,17 +106,15 @@ async function run() {
     await page.getByText("This is not a supported Handy backup.").waitFor();
 
     await page.evaluate(() => {
+      [
+        "handy-favorite-tools",
+        "handy-recent-tools",
+        "handy-tool-layout",
+        "handy-tool-usage",
+        "handy-currency-pair",
+        "handy-travel-kit"
+      ].forEach((key) => localStorage.removeItem(key));
       localStorage.setItem("handy-favorite-tools", JSON.stringify(["Calculator"]));
-      const originalSetItem = Storage.prototype.setItem;
-      window.resilienceOriginalSetItem = originalSetItem;
-      let favoriteFailurePending = true;
-      Storage.prototype.setItem = function (key, value) {
-        if (key === "handy-favorite-tools" && favoriteFailurePending) {
-          favoriteFailurePending = false;
-          throw new DOMException("Simulated storage failure", "QuotaExceededError");
-        }
-        return originalSetItem.call(this, key, value);
-      };
     });
 
     const rollbackBackup = {
@@ -134,6 +132,18 @@ async function run() {
       buffer: Buffer.from(JSON.stringify(rollbackBackup))
     });
     await page.locator("#backupPreview").waitFor({ state: "visible" });
+    await page.evaluate(() => {
+      const originalSetItem = Storage.prototype.setItem;
+      window.resilienceOriginalSetItem = originalSetItem;
+      let favoriteFailurePending = true;
+      Storage.prototype.setItem = function (key, value) {
+        if (key === "handy-favorite-tools" && favoriteFailurePending) {
+          favoriteFailurePending = false;
+          throw new DOMException("Simulated storage failure", "QuotaExceededError");
+        }
+        return originalSetItem.call(this, key, value);
+      };
+    });
     await page.locator("#confirmBackupRestore").click();
     await page.getByText("Simulated storage failure").waitFor();
     await page.evaluate(() => {
