@@ -161,6 +161,12 @@ function renderToolPage(page) {
       ${faqs}
     </section>
     <nav class="related" aria-label="Related tools"><h2>Related tools</h2><p>${related}</p></nav>
+    <div class="ad-banner-bottom" id="adsterra-banner">
+      <!-- Replace the comment below with your actual Adsterra ad code -->
+      <!-- Adsterra Ad Code Start -->
+      <div class="adsterra-placeholder">Advertisement</div>
+      <!-- Adsterra Ad Code End -->
+    </div>
   </main>
   <footer><a href="/">UseHandy</a> · Free everyday tools</footer>
 </body>
