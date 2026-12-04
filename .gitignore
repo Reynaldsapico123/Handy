@@ -1,6 +1,1 @@
-node_modules/
-dist/
-.tsupgrader/
-deployment.json
-tests/visual-diffs/
-.release-rollback.json
+.wrangler
