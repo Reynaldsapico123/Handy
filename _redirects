@@ -1,1 +1,2 @@
+# SPA fallback: serve the app shell for client-side routes and any path without a static file
 /*  /index.html  200

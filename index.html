@@ -7,20 +7,23 @@
   <meta name="handy-version" content="1.0.0">
   <meta name="handy-build" content="development">
   <meta name="handy-production-url" content="https://handy-6on.pages.dev">
-  <meta name="description" content="Handy brings useful everyday tools—calculator, unit converter, bill splitter, recipe scaler, timer, world clock, currency exchange, and QR maker—into one simple website.">
+  <meta name="description" content="Use free online tools for everyday tasks: calculator, unit converter, bill splitter, recipe scaler, timer, world clock, currency converter, QR codes, and travel planning. No account needed for core tools.">
+  <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="keywords" content="calculator, unit converter, bill splitter, recipe scaler, cooking measurements, timer, stopwatch, world clock, currency exchange, QR code maker">
   <meta name="author" content="Handy">
-  <meta property="og:title" content="Handy — Everyday tools for everyone">
-  <meta property="og:description" content="Simple everyday tools for work, travel, learning, and life.">
+  <meta property="og:site_name" content="UseHandy">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Free Online Tools for Everyday Tasks | UseHandy">
+  <meta property="og:description" content="Use free online tools for everyday tasks: calculator, unit converter, bill splitter, recipe scaler, timer, world clock, currency converter, QR codes, and travel planning. No account needed for core tools.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://usehandy.online/">
   <meta property="og:image" content="https://usehandy.online/social-preview.svg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Handy — Everyday tools for everyone">
-  <meta name="twitter:description" content="Simple everyday tools for work, travel, learning, and life.">
+  <meta name="twitter:title" content="Free Online Tools for Everyday Tasks | UseHandy">
+  <meta name="twitter:description" content="Free online tools for calculations, conversions, QR codes, time, travel planning, and everyday tasks. Core tools work without an account.">
   <meta name="twitter:image" content="https://usehandy.online/social-preview.svg">
-  <title>Handy — Everyday tools for everyone</title>
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Handy","url":"https://usehandy.online/","description":"Simple everyday tools for work, travel, learning, and life."}</script>
+  <title>Free Online Tools for Everyday Tasks | UseHandy</title>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"UseHandy","alternateName":"Handy","url":"https://usehandy.online/","description":"Free online tools for everyday calculations, conversions, QR codes, time, and travel planning."},{"@type":"ItemList","name":"Free online tools","itemListOrder":"https://schema.org/ItemListOrderAscending","numberOfItems":11,"itemListElement":[{"@type":"ListItem","position":1,"name":"QR Code Generator","url":"https://usehandy.online/qr-code-generator/"},{"@type":"ListItem","position":2,"name":"QR Code Scanner","url":"https://usehandy.online/qr-code-scanner/"},{"@type":"ListItem","position":3,"name":"Calculator","url":"https://usehandy.online/calculator/"},{"@type":"ListItem","position":4,"name":"Unit Converter","url":"https://usehandy.online/unit-converter/"},{"@type":"ListItem","position":5,"name":"Bill Splitter","url":"https://usehandy.online/bill-splitter/"},{"@type":"ListItem","position":6,"name":"Recipe Scaler","url":"https://usehandy.online/recipe-scaler/"},{"@type":"ListItem","position":7,"name":"World Clock","url":"https://usehandy.online/world-clock/"},{"@type":"ListItem","position":8,"name":"Currency Converter","url":"https://usehandy.online/currency-converter/"},{"@type":"ListItem","position":9,"name":"Timer and Stopwatch","url":"https://usehandy.online/timer/"},{"@type":"ListItem","position":10,"name":"Password Generator","url":"https://usehandy.online/password-generator/"},{"@type":"ListItem","position":11,"name":"Color Converter","url":"https://usehandy.online/color-converter/"}]}]}</script>
   <link rel="canonical" href="https://usehandy.online/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -82,7 +85,7 @@
     <section class="hero handy-page" data-handy-page="home">
       <div class="hero-copy">
         <div class="eyebrow"><span></span> Made for everyday life</div>
-        <h1>Everything you need,<br><em>right where you need it.</em></h1>
+        <h1>Free online tools,<br><em>for everyday life.</em></h1>
         <p>Simple tools for work, travel, learning, and life. Core tools work without an account; sign in to sync settings or manage trip links.</p>
         <div class="install-app" id="installAppContainer">
           <button class="install-app-button" id="installApp" type="button">
@@ -91,23 +94,62 @@
           </button>
           <p class="install-app-instructions" id="installAppInstructions" role="status" aria-live="polite" hidden></p>
         </div>
+        <form class="search-bar" id="searchForm" role="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="What would you like to do?"
+            aria-label="Search tools"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-controls="searchSuggestionList"
+          >
+          <button type="submit" aria-label="Search"><span>Search</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+        </form>
       </div>
 
-      <form class="search-bar" id="searchForm" role="search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg>
-        <input
-          id="searchInput"
-          type="search"
-          placeholder="What would you like to do?"
-          aria-label="Search tools"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-haspopup="listbox"
-          aria-expanded="false"
-          aria-controls="searchSuggestionList"
-        >
-        <button type="submit" aria-label="Search"><span>Search</span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
-      </form>
+      <section class="home-seo-content" aria-labelledby="homeToolsHeading">
+        <div class="home-seo-intro">
+          <p class="section-kicker">USEHANDY TOOLBOX</p>
+          <h2 id="homeToolsHeading">Free online tools for everyday tasks</h2>
+          <p>Use Handy for quick calculations, measurement conversions, travel planning, QR codes, and other everyday jobs. Open a tool when you need it; core tools work in your browser without an account.</p>
+        </div>
+        <div class="home-seo-groups">
+          <section aria-labelledby="homeCalculateHeading">
+            <h3 id="homeCalculateHeading">Calculate and convert</h3>
+            <p>Work out everyday math, convert measurements, split a bill, or adjust a recipe.</p>
+            <ul>
+              <li><a href="/calculator/">Free online calculator</a></li>
+              <li><a href="/unit-converter/">Unit converter</a></li>
+              <li><a href="/bill-splitter/">Bill splitter with tax and tip</a></li>
+              <li><a href="/recipe-scaler/">Recipe scaler</a></li>
+            </ul>
+          </section>
+          <section aria-labelledby="homeTimeHeading">
+            <h3 id="homeTimeHeading">Time and travel</h3>
+            <p>Keep track of time, compare currencies, and organize trip details.</p>
+            <ul>
+              <li><a href="/timer/">Timer and stopwatch</a></li>
+              <li><a href="/world-clock/">World clock</a></li>
+              <li><a href="/currency-converter/">Currency converter</a></li>
+              <li><a href="/travel-kit/">Travel Kit trip planner</a></li>
+            </ul>
+          </section>
+          <section aria-labelledby="homeCreateHeading">
+            <h3 id="homeCreateHeading">Create and check</h3>
+            <p>Make or scan QR codes, generate passwords, and convert color values.</p>
+            <ul>
+              <li><a href="/qr-code-generator/">QR code generator</a></li>
+              <li><a href="/qr-code-scanner/">QR code scanner</a></li>
+              <li><a href="/password-generator/">Password generator</a></li>
+              <li><a href="/color-converter/">Color converter</a></li>
+            </ul>
+          </section>
+        </div>
+      </section>
     </section>
 
     <section class="tools-section handy-page" id="tools" data-handy-page="tools" tabindex="-1">

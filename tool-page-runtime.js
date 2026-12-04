@@ -35,6 +35,33 @@
       if (footer) footer.style.display = "none";
       const main = embeddedDocument.querySelector("#mainContent");
       if (main) main.style.height = "100vh";
+
+      if (frame.classList.contains("page-embed-tool")) {
+        const loading = frame.parentElement?.querySelector(".tool-loading");
+        let observer;
+        const revealTool = () => {
+          const modal = embeddedDocument.querySelector(".tool-modal");
+          if (!modal || modal.hidden) return false;
+          frame.classList.add("is-ready");
+          if (loading) loading.hidden = true;
+          observer?.disconnect();
+          return true;
+        };
+        observer = new MutationObserver(revealTool);
+        observer.observe(embeddedDocument.body, {
+          attributes: true,
+          attributeFilter: ["hidden"],
+          childList: true,
+          subtree: true
+        });
+        if (!revealTool() && loading) {
+          window.setTimeout(() => {
+            if (!frame.classList.contains("is-ready")) {
+              loading.textContent = "This tool is taking longer than expected. Reload the page to try again.";
+            }
+          }, 10000);
+        }
+      }
     } catch {
       // Keep the native tool page available if same-origin access is blocked.
     }

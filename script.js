@@ -123,6 +123,18 @@ const toolLinks = {
 const toolIdsByName = Object.fromEntries(
   Object.entries(toolLinks).map(([id, tool]) => [tool.name, id])
 );
+const toolSlugById = {
+  calculator: "calculator",
+  "unit-converter": "unit-converter",
+  "bill-splitter": "bill-splitter",
+  "recipe-scaler": "recipe-scaler",
+  timer: "timer",
+  "world-clock": "world-clock",
+  currency: "currency-converter",
+  qr: "qr-code-generator",
+  password: "password-generator",
+  color: "color-converter"
+};
 const toolScriptLoads = new Map();
 const scriptLoads = new Map();
 const stylesheetLoads = new Map();
@@ -183,8 +195,10 @@ window.addEventListener("load", () => navigateHandyPage(getCurrentHandyPage(), f
 window.navigateHandyPage = navigateHandyPage;
 
 window.handyFetchToolFragment = async function (name) {
-  const response = await fetch(name);
-  return response.status === 404 ? fetch(`${name}.html`) : response;
+  // Fragments use a dedicated path to avoid collision with clean SEO routes.
+  const response = await fetch(`/fragments/${encodeURIComponent(name)}.html`);
+  if (!response.ok) throw new Error(`Could not load the ${name} tool panel.`);
+  return response;
 };
 
 function loadScript(source) {
@@ -1408,24 +1422,31 @@ function updateSuggestionSelection(suggestions) {
   }
 }
 
-document.querySelectorAll(".card-arrow").forEach((button) => {
-  button.addEventListener("click", () => {
-    const name = button.closest(".tool-card").querySelector("h3").textContent;
-    const toolId = toolIdsByName[name];
-    if (!toolId) {
-      showToast(`${name} is ready to open`);
-      return;
-    }
+document.querySelectorAll(".tool-card").forEach((card) => {
+  const arrow = card.querySelector(".card-arrow");
+  const nameEl = card.querySelector("h3");
+  const name = nameEl ? nameEl.textContent : "";
+  const toolId = toolIdsByName[name];
+  const slug = toolId ? toolSlugById[toolId] : null;
+  if (!slug) return;
+  card.addEventListener("click", (event) => {
+    if (event.target.closest("button") || event.target.closest("a")) return;
     saveRecentTool(name);
     recordToolUsage(name);
-    openLinkedTool(toolId);
+    window.location.href = `/${slug}/`;
+  });
+  arrow.addEventListener("click", (event) => {
+    event.stopPropagation();
+    saveRecentTool(name);
+    recordToolUsage(name);
+    window.location.href = `/${slug}/`;
   });
 });
 
 document.querySelector("#qrScanShortcut").addEventListener("click", () => {
   saveRecentTool("QR Code Maker");
   recordToolUsage("QR Code Maker");
-  openLinkedTool("qr", "scan");
+  window.location.href = "/qr-code-scanner/";
 });
 
 document.querySelector(".view-all").addEventListener("click", () => {

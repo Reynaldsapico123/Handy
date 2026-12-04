@@ -10,6 +10,10 @@ const toolPageCssVersion = crypto.createHash("sha256")
   .update(fs.readFileSync(path.join(root, "tool-pages.css")))
   .digest("hex")
   .slice(0, 12);
+const toolPageRuntimeVersion = crypto.createHash("sha256")
+  .update(fs.readFileSync(path.join(root, "tool-page-runtime.js")))
+  .digest("hex")
+  .slice(0, 12);
 
 function listFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -36,27 +40,44 @@ function escapeHtml(value) {
 function renderToolPage(page) {
   const canonical = `https://usehandy.online/${page.slug}/`;
   const breadcrumbId = `${canonical}#breadcrumb`;
-  const structuredData = JSON.stringify({
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebPage",
-        "@id": `${canonical}#webpage`,
-        url: canonical,
-        name: page.title,
-        description: page.description,
-        breadcrumb: { "@id": breadcrumbId }
-      },
-      {
-        "@type": "BreadcrumbList",
-        "@id": breadcrumbId,
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Home", item: "https://usehandy.online/" },
-          { "@type": "ListItem", position: 2, name: page.name, item: canonical }
-        ]
-      }
-    ]
-  }).replace(/</g, "\\u003c");
+  const activeNavigation = page.toolId ? "tools" : page.slug;
+  const navigationLink = (id, href, label) =>
+    `<a href="${href}"${activeNavigation === id ? ' aria-current="page"' : ""}>${label}</a>`;
+  const graph = [
+    {
+      "@type": "WebPage",
+      "@id": `${canonical}#webpage`,
+      url: canonical,
+      name: page.title,
+      description: page.description,
+      ...(page.toolId ? { mainEntity: { "@id": `${canonical}#app` } } : {}),
+      breadcrumb: { "@id": breadcrumbId }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": breadcrumbId,
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: "https://usehandy.online/" },
+        { "@type": "ListItem", position: 2, name: page.name, item: canonical }
+      ]
+    }
+  ];
+  if (page.toolId) {
+    graph.push({
+      "@type": "WebApplication",
+      "@id": `${canonical}#app`,
+      name: page.name,
+      url: canonical,
+      description: page.description,
+      applicationCategory: "UtilitiesApplication",
+      operatingSystem: "Any",
+      browserRequirements: "Requires a modern web browser with JavaScript enabled.",
+      isAccessibleForFree: true,
+      featureList: page.supported
+    });
+  }
+  const structuredData = JSON.stringify({ "@context": "https://schema.org", "@graph": graph })
+    .replace(/</g, "\\u003c");
   const embedUrl = page.embedPath
     ? `/?embed=1${page.embedPath.slice(1)}`
     : `/?tool=${encodeURIComponent(page.toolId)}${page.mode ? `&mode=${encodeURIComponent(page.mode)}` : ""}&embed=1`;
@@ -74,6 +95,10 @@ function renderToolPage(page) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="${escapeHtml(page.description)}">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <meta name="theme-color" content="#171820">
+  <meta property="og:site_name" content="UseHandy">
+  <meta property="og:locale" content="en_US">
   <meta property="og:title" content="${escapeHtml(page.title)}">
   <meta property="og:description" content="${escapeHtml(page.description)}">
   <meta property="og:type" content="website">
@@ -91,24 +116,38 @@ function renderToolPage(page) {
 </head>
 <body>
   <header class="site-header">
-    <a href="/" aria-label="UseHandy home">UseHandy</a>
-    <nav aria-label="Site navigation">
-      <a href="/">Home</a><a href="/#tools">Tools</a><a href="/travel-kit/">Travel Kit</a>
-      <a href="/learn/">Learn</a><a href="/about/">About</a><a href="/privacy/">Privacy</a><a href="/feedback/">Feedback</a>
-    </nav>
+    <div class="site-header-inner">
+      <a class="site-brand" href="/" aria-label="Handy home">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7.2 12.2V7.4a1.7 1.7 0 0 1 3.4 0v3.2-5.1a1.7 1.7 0 0 1 3.4 0v5.1-3.7a1.7 1.7 0 0 1 3.4 0v4.9-2.4a1.7 1.7 0 0 1 3.4 0v4.7c0 5-3.3 8.2-8.2 8.2h-.8a8.2 8.2 0 0 1-7.7-5.4l-.8-2.2a1.9 1.9 0 0 1 3.5-1.5l.4 1Z"/></svg></span>
+        <span>Handy</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary navigation">
+        ${navigationLink("home", "/", "Home")}
+        ${navigationLink("tools", "/#tools", "Tools")}
+        ${navigationLink("travel-kit", "/travel-kit/", "Travel Kit")}
+        ${navigationLink("learn", "/learn/", "Learn")}
+        ${navigationLink("about", "/about/", "About")}
+        ${navigationLink("privacy", "/privacy/", "Privacy")}
+        ${navigationLink("feedback", "/feedback/", "Feedback")}
+      </nav>
+      <div class="site-header-status" aria-label="Connection status"><span></span>Online</div>
+    </div>
   </header>
   <main>
     <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>${escapeHtml(page.name)}</span></nav>
-    <section class="intro">
-      <p class="eyebrow">FREE ONLINE TOOL</p>
-      <h1>${escapeHtml(page.h1)}</h1>
-      <p>${escapeHtml(page.intro)}</p>
-      <a class="tool-jump" href="#interactive-tool">Use ${escapeHtml(page.name)}</a>
-    </section>
-    <section class="tool-area" id="interactive-tool" aria-label="Interactive ${escapeHtml(page.name)}">
-      <script src="/tool-page-runtime.js"></script>
-      <iframe class="page-embed page-embed-${escapeHtml(page.slug)}" src="${escapeHtml(embedUrl)}" title="Interactive ${escapeHtml(page.name)}" loading="eager" allow="${page.mode === "scan" ? "camera" : ""}" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-    </section>
+    <div class="page-hero page-hero-${escapeHtml(page.slug)}">
+      <section class="intro">
+        <p class="eyebrow">FREE ONLINE TOOL</p>
+        <h1>${escapeHtml(page.h1)}</h1>
+        <p>${escapeHtml(page.intro)}</p>
+        <a class="tool-jump" href="#interactive-tool">Use ${escapeHtml(page.name)}</a>
+      </section>
+      <section class="tool-area" id="interactive-tool" aria-label="Interactive ${escapeHtml(page.name)}">
+        ${page.toolId ? `<p class="tool-loading" role="status">Loading ${escapeHtml(page.name)}…</p>` : ""}
+        <script src="/tool-page-runtime.js?v=${toolPageRuntimeVersion}"></script>
+        <iframe class="page-embed page-embed-${escapeHtml(page.slug)}${page.toolId ? " page-embed-tool" : ""}" src="${escapeHtml(embedUrl)}" title="Interactive ${escapeHtml(page.name)}" loading="eager" allow="${page.mode === "scan" ? "camera" : ""}" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </section>
+    </div>
     <section class="content-card">
       <h2>How to use ${escapeHtml(page.name.toLowerCase())}</h2>
       <ol>${list(page.steps)}</ol>
@@ -191,6 +230,27 @@ for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
   } else {
     fs.copyFileSync(source, destination);
   }
+}
+
+// Keep tool fragments in a dedicated URL namespace so Cloudflare Pages clean
+// URLs cannot confuse /calculator.html with the /calculator/ SEO landing page.
+const toolFragmentNames = [
+  "bill-splitter",
+  "calculator",
+  "color-converter",
+  "currency",
+  "guides",
+  "password-generator",
+  "qr-code",
+  "recipe-scaler",
+  "timer",
+  "unit-converter",
+  "world-clock"
+];
+const toolFragmentsDirectory = path.join(dist, "fragments");
+fs.mkdirSync(toolFragmentsDirectory, { recursive: true });
+for (const name of toolFragmentNames) {
+  fs.copyFileSync(path.join(root, `${name}.html`), path.join(toolFragmentsDirectory, `${name}.html`));
 }
 
 for (const page of toolPages) {
