@@ -59,7 +59,7 @@ async function run() {
     assert.match(permissionsPolicy, /camera=\(self\)/);
     assert.match(permissionsPolicy, /geolocation=\(\)/);
     assert.match(permissionsPolicy, /microphone=\(\)/);
-    assert.strictEqual(await page.title(), "Handy — Everyday tools for everyone");
+    assert.strictEqual(await page.title(), "Free Online Tools for Everyday Tasks | UseHandy");
     assert.strictEqual(await page.locator(".tool-card").count(), 10);
     const liveBuildId = await page.evaluate(() =>
       document.querySelector('meta[name="handy-build"]')?.content || "unknown"

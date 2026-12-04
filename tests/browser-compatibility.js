@@ -41,7 +41,7 @@ async function verifyBrowser(name, browserType, contextOptions = {}) {
     const headers = response.headers();
     assert.match(headers["content-security-policy"] || "", /default-src 'self'/);
     assert.match(headers["permissions-policy"] || "", /camera=\(self\)/);
-    assert.strictEqual(await page.title(), "Handy — Everyday tools for everyone");
+    assert.strictEqual(await page.title(), "Free Online Tools for Everyday Tasks | UseHandy");
     assert.strictEqual(await page.locator(".tool-card").count(), 10);
     const mobileLayout = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,

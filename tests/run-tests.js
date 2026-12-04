@@ -119,6 +119,16 @@ async function run() {
 
   try {
     await page.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
+    await page.setViewportSize({ width: 390, height: 640 });
+    const mobileHeader = await page.locator(".header").boundingBox();
+    const mobileHomeHeadline = await page.locator(".hero.active h1").boundingBox();
+    assert(mobileHeader && mobileHomeHeadline);
+    assert(
+      mobileHomeHeadline.y >= mobileHeader.y + mobileHeader.height,
+      "The mobile homepage headline should start below the sticky header."
+    );
+    await page.setViewportSize({ width: 1280, height: 900 });
+
     const accountScopeContext = await browser.newContext({ serviceWorkers: "block" });
     try {
       const accountScopePage = await accountScopeContext.newPage();
@@ -205,7 +215,7 @@ async function run() {
     } finally {
       await accountScopeContext.close();
     }
-    assert.strictEqual(await page.title(), "Handy — Everyday tools for everyone");
+    assert.strictEqual(await page.title(), "Free Online Tools for Everyday Tasks | UseHandy");
     assert.strictEqual(await page.locator(".tool-card").count(), 10);
     assert.strictEqual(await page.locator("#tools").isVisible(), false, "Tool cards should be exclusive to the Tools page.");
     assert.strictEqual(await page.locator("#adBannerSlot").count(), 0, "The inactive ad placeholder should not be displayed.");
@@ -1688,7 +1698,7 @@ async function run() {
       await offlinePage.keyboard.press("Escape");
       await offlineContext.setOffline(true);
       await offlinePage.reload({ waitUntil: "domcontentloaded" });
-      assert.strictEqual(await offlinePage.title(), "Handy — Everyday tools for everyone");
+      assert.strictEqual(await offlinePage.title(), "Free Online Tools for Everyday Tasks | UseHandy");
       await offlinePage.waitForSelector("#offlineNotice:not([hidden])");
       assert.match(await offlinePage.locator("#offlineNoticeText").textContent(), /You're offline/);
       assert.strictEqual(await offlinePage.locator("#connectionStatusText").textContent(), "Offline");

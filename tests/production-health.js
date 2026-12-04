@@ -25,7 +25,7 @@ async function fetchOk(url, description) {
 async function main() {
   const homeResponse = await fetchOk(new URL("/", targetUrl), "Production home page");
   const html = await homeResponse.text();
-  assert.match(html, /<title>Handy — Everyday tools for everyone<\/title>/);
+  assert.match(html, /<title>Free Online Tools for Everyday Tasks \| UseHandy<\/title>/);
   const buildId = html.match(/<meta name="handy-build" content="([a-f0-9]{12})"/i)?.[1];
   assert(buildId, "Production home page has no valid build fingerprint.");
   const htmlCacheControl = homeResponse.headers.get("cache-control") || "";

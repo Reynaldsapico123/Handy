@@ -1,0 +1,85 @@
+{
+  "routes": [
+    {
+      "routePath": "/api/billing/checkout",
+      "mountPath": "/api/billing",
+      "method": "POST",
+      "module": [
+        "api/billing/checkout.js:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/billing/gumroad-checkout",
+      "mountPath": "/api/billing",
+      "method": "POST",
+      "module": [
+        "api/billing/gumroad-checkout.js:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/billing/gumroad-entitlement",
+      "mountPath": "/api/billing",
+      "method": "POST",
+      "module": [
+        "api/billing/gumroad-entitlement.js:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/billing/gumroad-status",
+      "mountPath": "/api/billing",
+      "method": "GET",
+      "module": [
+        "api/billing/gumroad-status.js:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/billing/paymongo-checkout",
+      "mountPath": "/api/billing",
+      "method": "POST",
+      "module": [
+        "api/billing/paymongo-checkout.js:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/billing/paymongo-entitlement",
+      "mountPath": "/api/billing",
+      "method": "POST",
+      "module": [
+        "api/billing/paymongo-entitlement.js:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/billing/paymongo-status",
+      "mountPath": "/api/billing",
+      "method": "GET",
+      "module": [
+        "api/billing/paymongo-status.js:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/billing/paymongo-webhook",
+      "mountPath": "/api/billing",
+      "method": "POST",
+      "module": [
+        "api/billing/paymongo-webhook.js:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/billing/status",
+      "mountPath": "/api/billing",
+      "method": "GET",
+      "module": [
+        "api/billing/status.js:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/billing/webhook",
+      "mountPath": "/api/billing",
+      "method": "POST",
+      "module": [
+        "api/billing/webhook.js:onRequestPost"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}

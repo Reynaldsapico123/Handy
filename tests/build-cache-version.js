@@ -33,7 +33,15 @@ assert.match(html, /<meta property="og:image" content="https:\/\/usehandy\.onlin
 assert.match(html, /<meta name="twitter:image" content="https:\/\/usehandy\.online\/social-preview\.svg">/);
 const websiteStructuredData = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
 assert(websiteStructuredData, "The homepage should include website structured data.");
-assert.equal(JSON.parse(websiteStructuredData).url, "https://usehandy.online/");
+const websiteGraph = JSON.parse(websiteStructuredData)["@graph"];
+assert.equal(
+  websiteGraph.find((item) => item["@type"] === "WebSite")?.url,
+  "https://usehandy.online/"
+);
+assert.equal(
+  websiteGraph.find((item) => item["@type"] === "ItemList")?.numberOfItems,
+  11
+);
 assert.match(sitemap, /<loc>https:\/\/usehandy\.online\/<\/loc>/);
 assert.deepEqual(
   sitemapUrls,
