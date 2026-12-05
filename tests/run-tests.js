@@ -262,7 +262,7 @@ async function run() {
       await accountScopeContext.close();
     }
     assert.strictEqual(await page.title(), "Free Online Tools: Calculator, Converter & More | UseHandy");
-    assert.strictEqual(await page.locator(".tool-entry").count(), 11);
+    assert.strictEqual(await page.locator(".tool-entry").count(), 12);
     assert.strictEqual(await page.locator("#tools").isVisible(), false, "Tool cards should be exclusive to the Tools page.");
     assert.strictEqual(await page.locator("#adBannerSlot").count(), 0, "The inactive ad placeholder should not be displayed.");
     await page.evaluate(() => window.navigateHandyPage("tools"));

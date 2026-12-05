@@ -41,6 +41,9 @@
 /color-converter.js
   Cache-Control: public, max-age=31536000, immutable
 
+/merge-pdf.js
+  Cache-Control: public, max-age=31536000, immutable
+
 /calculator.js
   Cache-Control: public, max-age=31536000, immutable
 

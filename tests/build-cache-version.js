@@ -52,7 +52,7 @@ assert.equal(
 );
 assert.equal(
   websiteGraph.find((item) => item["@type"] === "ItemList")?.numberOfItems,
-  11
+  12
 );
 const toolsPage = fs.readFileSync(path.join(root, "dist", "tools", "index.html"), "utf8");
 assert.match(toolsPage, /<title>Free Online Tools Directory \| UseHandy<\/title>/);
@@ -66,13 +66,16 @@ const toolsStructuredData = JSON.parse(
   toolsPage.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || "null"
 );
 assert.equal(toolsStructuredData["@type"], "CollectionPage");
-assert.equal(toolsStructuredData.mainEntity.numberOfItems, 11);
+assert.equal(toolsStructuredData.mainEntity.numberOfItems, 12);
 const listedToolUrls = toolsStructuredData.mainEntity.itemListElement.map((item) => item.url);
 for (const url of listedToolUrls) {
   assert(toolsPage.includes(`href="${new URL(url).pathname}"`), `Tools directory should link to ${url}.`);
 }
-assert.equal((toolsPage.match(/class="tool-card"/g) || []).length, 11);
+assert.equal((toolsPage.match(/class="tool-card"/g) || []).length, 12);
 assert.match(serviceWorker, /"\/tools\/"/);
+assert.match(serviceWorker, /"\/merge-pdf\/"/);
+assert.match(serviceWorker, /"\/merge-pdf\.js"/);
+assert.match(serviceWorker, /"\/merge-pdf\.css"/);
 assert.match(html, /<aside class="ad-banner-bottom" id="adsterra-banner" aria-label="Advertisement">/);
 assert.match(sitemap, /<loc>https:\/\/usehandy\.online\/<\/loc>/);
 assert.deepEqual(
@@ -84,6 +87,7 @@ assert.doesNotMatch(sitemap, /<lastmod>/, "The sitemap should not claim unchange
 assert.doesNotMatch(sourceSitemap, /<lastmod>/, "The checked-in sitemap should not contain misleading modification dates.");
 assert.match(robots, /^User-agent: \*\r?\nAllow: \/\r?\n\r?\nSitemap: https:\/\/usehandy\.online\/sitemap\.xml\r?\n?$/);
 assert.match(html, /<a href="\/learn\/" class="learn-link">Explore guides/);
+assert.match(html, /<a href="\/merge-pdf\/">Merge PDF files in your browser<\/a>/);
 assert.match(html, /<a class="brand" href="\/"/);
 assert.match(headers, /script-src 'self' https:\/\/bauval\.org https:\/\/static\.cloudflareinsights\.com/);
 assert(globalCsp, "The site-wide Content Security Policy should be present.");
@@ -109,6 +113,12 @@ for (const page of toolPages) {
   assert(pageHtml.includes('<aside class="ad-banner-bottom" id="adsterra-banner" aria-label="Advertisement">'));
   assert(pageHtml.includes('<script src="/ad-loader.js?v='));
   assert.doesNotMatch(pageHtml, /<script>\s*atOptions\s*=/);
+  if (page.interactiveMarkupPath) {
+    assert.match(pageHtml, /<div class="merge-pdf-tool" id="mergePdfTool">/);
+    assert(pageHtml.includes(`<script src="/merge-pdf.js?v=${buildId}" defer></script>`));
+    assert(pageHtml.includes(`<link rel="stylesheet" href="/merge-pdf.css?v=${buildId}">`));
+    assert.doesNotMatch(pageHtml, /<iframe[^>]+title="Interactive Merge PDF"/);
+  }
 }
 const adLoader = fs.readFileSync(path.join(root, "ad-loader.js"), "utf8");
 const adFrame = fs.readFileSync(path.join(root, "dist", "ad-frame", "index.html"), "utf8");
@@ -209,6 +219,7 @@ for (const assetPath of [
   "/trip-print.js",
   "/password-generator.js",
   "/color-converter.js",
+  "/merge-pdf.js",
   "/ad-loader.js"
 ]) {
   const escapedPath = assetPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

@@ -22,6 +22,7 @@ const APP_SHELL = [
   "/qr-code-scanner/",
   "/password-generator/",
   "/color-converter/",
+  "/merge-pdf/",
   "/travel-kit/",
   "/learn/",
   "/about/",
@@ -69,6 +70,8 @@ const TOOL_ASSETS = [
   "/password-generator.css",
   "/color-converter.js",
   "/color-converter.css",
+  "/merge-pdf.js",
+  "/merge-pdf.css",
   "/node_modules/qrcode-generator/dist/qrcode.js",
   "/node_modules/jsqr/dist/jsQR.js"
 ];

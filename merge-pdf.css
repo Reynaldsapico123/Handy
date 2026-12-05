@@ -1,0 +1,95 @@
+.merge-pdf-tool { display: grid; gap: 16px; padding: 22px; color: #f4f4f7; }
+.merge-pdf-privacy { margin: 0; color: #a9abba; font-size: 13px; }
+.merge-pdf-dropzone {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 28px 16px;
+  border: 2px dashed #5e59a0;
+  border-radius: 14px;
+  background: #252633;
+  text-align: center;
+  cursor: pointer;
+}
+.merge-pdf-dropzone:hover, .merge-pdf-dropzone:focus-within, .merge-pdf-dropzone.is-dragging {
+  border-color: #b8a8ff;
+  background: #2d2b40;
+}
+.merge-pdf-dropzone-title { color: #f4f4f7; font-weight: 750; }
+.merge-pdf-dropzone-note { color: #a9abba; font-size: 12px; }
+.merge-pdf-dropzone input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+.merge-pdf-file-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.merge-pdf-file {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #393a49;
+  border-radius: 10px;
+  background: #1b1c25;
+}
+.merge-pdf-file-order {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #fff;
+  background: #7559e8;
+  font-weight: 750;
+}
+.merge-pdf-file-details { display: grid; min-width: 0; }
+.merge-pdf-file-details strong { overflow: hidden; color: #f4f4f7; text-overflow: ellipsis; white-space: nowrap; }
+.merge-pdf-file-details small { color: #a9abba; }
+.merge-pdf-file-actions { display: flex; align-items: center; gap: 5px; }
+.merge-pdf-file-actions button, .merge-pdf-secondary {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 1px solid #474856;
+  border-radius: 8px;
+  color: #f4f4f7;
+  background: #292a35;
+  font: inherit;
+  cursor: pointer;
+}
+.merge-pdf-file-actions button:disabled, .merge-pdf-primary:disabled, .merge-pdf-secondary:disabled {
+  opacity: .48;
+  cursor: not-allowed;
+}
+.merge-pdf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.merge-pdf-primary, .merge-pdf-download {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 10px;
+  color: #fff;
+  background: #7559e8;
+  font: inherit;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+}
+.merge-pdf-primary:hover:not(:disabled), .merge-pdf-download:hover { background: #6850d4; }
+.merge-pdf-download { background: #287c5b; }
+.merge-pdf-download:hover { background: #21694d; }
+.merge-pdf-secondary { min-height: 44px; padding-inline: 14px; }
+.merge-pdf-status { min-height: 24px; margin: 0; color: #c4c6d3; font-size: 14px; }
+.merge-pdf-download[hidden] { display: none; }
+@media (max-width: 520px) {
+  .merge-pdf-tool { padding: 14px; }
+  .merge-pdf-file { grid-template-columns: 28px minmax(0, 1fr); }
+  .merge-pdf-file-actions { grid-column: 2; justify-content: flex-start; }
+  .merge-pdf-file-actions button { min-height: 34px; }
+}

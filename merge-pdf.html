@@ -1,0 +1,17 @@
+<div class="merge-pdf-tool" id="mergePdfTool">
+  <p class="merge-pdf-privacy">Your files stay on this device. Handy does not upload or store your PDFs.</p>
+  <label class="merge-pdf-dropzone" id="mergePdfDropzone" for="mergePdfFiles">
+    <span class="merge-pdf-dropzone-title">Drop PDF files here or choose files</span>
+    <span class="merge-pdf-dropzone-note">Choose at least 2 PDFs · up to 20 files · 100 MB total</span>
+    <input id="mergePdfFiles" type="file" accept=".pdf,application/pdf" multiple>
+  </label>
+  <ol class="merge-pdf-file-list" id="mergePdfFileList" aria-label="PDF files in merge order"></ol>
+  <div class="merge-pdf-actions">
+    <button class="merge-pdf-primary" id="mergePdfButton" type="button" disabled>Merge PDFs</button>
+    <a class="merge-pdf-download" id="downloadMergedPdf" href="#" download="handy-merged.pdf" hidden>Download merged PDF</a>
+    <button class="merge-pdf-secondary" id="clearMergePdfs" type="button" disabled>Clear files</button>
+  </div>
+  <p class="merge-pdf-status" id="mergePdfStatus" role="status" aria-live="polite" aria-atomic="true">
+    Choose at least two PDF files to get started.
+  </p>
+</div>

@@ -167,6 +167,22 @@ module.exports = [
     related: [{ slug: "qr-code-generator", name: "QR Code Generator" }, { slug: "password-generator", name: "Password Generator" }]
   },
   {
+    slug: "merge-pdf", name: "Merge PDF", interactiveMarkupPath: "merge-pdf.html",
+    title: "Merge PDF Files Online for Free – UseHandy",
+    description: "Merge PDF files online for free with UseHandy. Reorder your files and combine them privately in your browser without uploading them.",
+    h1: "Merge PDF files online",
+    intro: "Combine multiple PDF documents into one file. Arrange their order, merge them in your browser, and download the result without uploading your documents.",
+    steps: ["Choose or drop at least two PDF files.", "Use the arrows to arrange the files in the order you want.", "Select Merge PDFs, then download your combined document."],
+    supportedTitle: "Combine PDF files privately",
+    supported: "Merge up to 20 PDF files with a combined size of 100 MB. Pages are copied in file order, and your PDF documents are processed locally in your browser.",
+    faqs: [
+      { question: "Are my PDF files uploaded?", answer: "No. Handy processes the selected PDF files in your browser. The files are not uploaded to Handy." },
+      { question: "Can I change the order before merging?", answer: "Yes. Use the up and down controls beside each file to choose the order of the merged pages." },
+      { question: "Why will a PDF not merge?", answer: "The file may be damaged, password-protected, or not a valid PDF. Try an unprotected PDF file." }
+    ],
+    related: [{ slug: "qr-code-generator", name: "QR Code Generator" }, { slug: "bill-splitter", name: "Bill Splitter" }]
+  },
+  {
     slug: "travel-kit", name: "Travel Kit", embedPath: "/#travelKit", embedHeight: 900,
     title: "Travel Kit Planner and Trip Organizer – UseHandy",
     description: "Organize trip details in one place with UseHandy's Travel Kit. Keep dates, packing lists, itinerary notes, time zones, currency, and budgets together.",
@@ -219,7 +235,7 @@ module.exports = [
     intro: "Understand what Handy stores in your browser, what changes when you choose account sync, and how to clear local Handy data.",
     steps: ["Review the privacy information below and in the detailed panel.", "Use the local-data controls on this device if you want to clear Handy data.", "Sign in and enable sync only when you choose to back up supported settings or trips."],
     supportedTitle: "How Handy handles data",
-    supported: "Tool preferences, recent items, timer and currency settings, saved QR templates, calculator history, QR text, and recent scans may be stored in this browser. If you sign in and enable sync, selected trips and backed-up settings are associated with your account. QR images and camera frames are processed on this device. Currency exchange requests rates from open.er-api.com. Public pages display a 320 by 50 Adsterra banner loaded from bauval.org; the provider may receive your IP address, browser and device details, and page URL, and may use cookies or similar technologies under its own privacy policy. Open the detailed privacy panel below for the full list and clear-data controls.",
+    supported: "Tool preferences, recent items, timer and currency settings, saved QR templates, calculator history, QR text, and recent scans may be stored in this browser. If you sign in and enable sync, selected trips and backed-up settings are associated with your account. QR images, camera frames, and PDF merges are processed on this device; PDF files are not uploaded to Handy. Currency exchange requests rates from open.er-api.com. Public pages display a 320 by 50 Adsterra banner loaded from bauval.org; the provider may receive your IP address, browser and device details, and page URL, and may use cookies or similar technologies under its own privacy policy. Open the detailed privacy panel below for the full list and clear-data controls.",
     faqs: [
       { question: "Are QR images or camera frames uploaded?", answer: "QR images and camera frames are processed on your device. Camera access begins only after you choose to start the scanner." },
       { question: "Does clearing local data delete synced account data?", answer: "No. Clearing local browser data does not delete copies already stored with your signed-in account." }

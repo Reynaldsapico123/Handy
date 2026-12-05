@@ -45,7 +45,8 @@ function escapeHtml(value) {
 function renderToolPage(page) {
   const canonical = `https://usehandy.online/${page.slug}/`;
   const breadcrumbId = `${canonical}#breadcrumb`;
-  const activeNavigation = page.toolId ? "tools" : page.slug;
+  const isInteractiveTool = Boolean(page.toolId || page.interactiveMarkupPath);
+  const activeNavigation = isInteractiveTool ? "tools" : page.slug;
   const navigationLink = (id, href, label) =>
     `<a href="${href}"${activeNavigation === id ? ' aria-current="page"' : ""}>${label}</a>`;
   const graph = [
@@ -55,7 +56,7 @@ function renderToolPage(page) {
       url: canonical,
       name: page.title,
       description: page.description,
-      ...(page.toolId ? { mainEntity: { "@id": `${canonical}#app` } } : {}),
+      ...(isInteractiveTool ? { mainEntity: { "@id": `${canonical}#app` } } : {}),
       breadcrumb: { "@id": breadcrumbId }
     },
     {
@@ -67,7 +68,7 @@ function renderToolPage(page) {
       ]
     }
   ];
-  if (page.toolId) {
+  if (isInteractiveTool) {
     graph.push({
       "@type": "WebApplication",
       "@id": `${canonical}#app`,
@@ -83,9 +84,14 @@ function renderToolPage(page) {
   }
   const structuredData = JSON.stringify({ "@context": "https://schema.org", "@graph": graph })
     .replace(/</g, "\\u003c");
-  const embedUrl = page.embedPath
-    ? `/?embed=1${page.embedPath.slice(1)}`
-    : `/?tool=${encodeURIComponent(page.toolId)}${page.mode ? `&mode=${encodeURIComponent(page.mode)}` : ""}&embed=1`;
+  const embedUrl = page.interactiveMarkupPath
+    ? null
+    : page.embedPath
+      ? `/?embed=1${page.embedPath.slice(1)}`
+      : `/?tool=${encodeURIComponent(page.toolId)}${page.mode ? `&mode=${encodeURIComponent(page.mode)}` : ""}&embed=1`;
+  const interactiveMarkup = page.interactiveMarkupPath
+    ? fs.readFileSync(path.join(root, page.interactiveMarkupPath), "utf8")
+    : null;
   const list = (items) => items.map((item) => `<li>${escapeHtml(item)}</li>`).join("\n          ");
   const related = page.related.map((item) =>
     `<a href="/${escapeHtml(item.slug)}/">${escapeHtml(item.name)}</a>`
@@ -117,6 +123,9 @@ function renderToolPage(page) {
   <script type="application/ld+json">${structuredData}</script>
   <link rel="canonical" href="${canonical}">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  ${page.interactiveMarkupPath
+    ? '<link rel="stylesheet" href="/merge-pdf.css?v=BUILD_ID">\n  <script src="/merge-pdf.js?v=BUILD_ID" defer></script>'
+    : ""}
   <link rel="stylesheet" href="/tool-pages.css?v=${toolPageCssVersion}">
   <script src="/ad-loader.js?v=${adLoaderVersion}" defer></script>
 </head>
@@ -149,9 +158,11 @@ function renderToolPage(page) {
         <a class="tool-jump" href="#interactive-tool">Use ${escapeHtml(page.name)}</a>
       </section>
       <section class="tool-area" id="interactive-tool" aria-label="Interactive ${escapeHtml(page.name)}">
-        ${page.toolId ? `<p class="tool-loading" role="status">Loading ${escapeHtml(page.name)}…</p>` : ""}
-        <script src="/tool-page-runtime.js?v=${toolPageRuntimeVersion}"></script>
-        <iframe class="page-embed page-embed-${escapeHtml(page.slug)}${page.toolId ? " page-embed-tool" : ""}" src="${escapeHtml(embedUrl)}" title="Interactive ${escapeHtml(page.name)}" loading="eager" allow="${page.mode === "scan" ? "camera" : ""}" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        ${page.toolId && !interactiveMarkup ? `<p class="tool-loading" role="status">Loading ${escapeHtml(page.name)}…</p>` : ""}
+        ${interactiveMarkup
+          ? interactiveMarkup
+          : `<script src="/tool-page-runtime.js?v=${toolPageRuntimeVersion}"></script>
+          <iframe class="page-embed page-embed-${escapeHtml(page.slug)}${page.toolId ? " page-embed-tool" : ""}" src="${escapeHtml(embedUrl)}" title="Interactive ${escapeHtml(page.name)}" loading="eager" allow="${page.mode === "scan" ? "camera" : ""}" referrerpolicy="strict-origin-when-cross-origin"></iframe>`}
       </section>
     </div>
     <section class="content-card">
@@ -189,6 +200,8 @@ const excluded = new Set([
   "test-results",
   "tests",
   "tool-pages.js",
+  "merge-pdf.html",
+  "merge-pdf-core.js",
   "package.json",
   "package-lock.json",
   "build.js",
@@ -240,6 +253,17 @@ for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     fs.copyFileSync(source, destination);
   }
 }
+
+esbuild.buildSync({
+  entryPoints: [path.join(root, "merge-pdf.js")],
+  bundle: true,
+  minify: true,
+  platform: "browser",
+  format: "iife",
+  target: "es2020",
+  legalComments: "none",
+  outfile: path.join(dist, "merge-pdf.js")
+});
 
 const adFrameIndexPath = path.join(dist, "ad-frame", "index.html");
 const adFrameHtml = fs.readFileSync(adFrameIndexPath, "utf8");
@@ -362,6 +386,13 @@ buildFiles.forEach((file) => {
   }
 });
 const buildId = buildFingerprint.digest("hex").slice(0, 12);
+for (const file of listFiles(dist)) {
+  if (!file.endsWith(".html") || file === indexPath) continue;
+  const pageHtml = fs.readFileSync(file, "utf8");
+  if (pageHtml.includes("v=BUILD_ID")) {
+    fs.writeFileSync(file, pageHtml.replaceAll("v=BUILD_ID", `v=${buildId}`));
+  }
+}
 const stampedHtml = html.replace(
   '<meta name="handy-build" content="development">',
   `<meta name="handy-build" content="${buildId}">`
