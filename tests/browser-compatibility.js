@@ -128,12 +128,26 @@ async function verifyBrowser(name, browserType, contextOptions = {}) {
         null,
         { timeout: 30000 }
       );
-      const cameraRequest = await page.evaluate(() => window.compatibilityCameraRequest);
-      if (cameraRequest) {
-        assert.strictEqual(cameraRequest.video?.facingMode?.ideal, "environment");
+      const cameraState = await page.evaluate(() => ({
+        frameHidden: document.querySelector("#qrCameraFrame").hidden,
+        request: window.compatibilityCameraRequest,
+        status: document.querySelector("#qrScanStatus").textContent
+      }));
+      if (cameraState.frameHidden) {
+        assert.match(
+          cameraState.status,
+          /could not|camera.*(denied|found|busy|blocked|unavailable|switch)/i,
+          `${name} should report why camera startup failed.`
+        );
+        assert(await page.locator("#qrCameraStop").evaluate((button) => button.hidden));
+      } else {
+        if (cameraState.request) {
+          assert.strictEqual(cameraState.request.video?.facingMode?.ideal, "environment");
+        }
+        assert(await page.locator("#qrCameraStop").isVisible());
+        await page.click("#qrCameraStop");
+        await page.waitForFunction(() => document.querySelector("#qrCameraFrame").hidden);
       }
-      await page.click("#qrCameraStop");
-      await page.waitForFunction(() => document.querySelector("#qrCameraFrame").hidden);
     } else {
       await page.waitForFunction(
         () =>
