@@ -21,6 +21,7 @@ const sitemap = fs.readFileSync(path.join(root, "dist", "sitemap.xml"), "utf8");
 const sourceSitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
 const robots = fs.readFileSync(path.join(root, "dist", "robots.txt"), "utf8");
 const headers = fs.readFileSync(path.join(root, "_headers"), "utf8");
+const globalCsp = headers.match(/^  Content-Security-Policy: ([^\r\n]+)$/m)?.[1];
 const buildId = html.match(/<meta name="handy-build" content="([a-f0-9]{12})">/)?.[1];
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
 
@@ -82,7 +83,8 @@ assert.match(robots, /^User-agent: \*\r?\nAllow: \/\r?\n\r?\nSitemap: https:\/\/
 assert.match(html, /<a href="\/learn\/" class="learn-link">Explore guides/);
 assert.match(html, /<a class="brand" href="\/"/);
 assert.match(headers, /script-src 'self' https:\/\/bauval\.org https:\/\/static\.cloudflareinsights\.com/);
-assert.doesNotMatch(headers, /script-src[^;]*'unsafe-(?:inline|eval)'/);
+assert(globalCsp, "The site-wide Content Security Policy should be present.");
+assert.doesNotMatch(globalCsp, /script-src[^;]*'unsafe-(?:inline|eval)'/);
 assert.match(headers, /frame-src 'self' https:\/\/bauval\.org/);
 assert.match(headers, /connect-src[^;]*https:\/\/bauval\.org/);
 for (const page of toolPages) {
@@ -106,22 +108,59 @@ for (const page of toolPages) {
   assert.doesNotMatch(pageHtml, /<script>\s*atOptions\s*=/);
 }
 const adLoader = fs.readFileSync(path.join(root, "ad-loader.js"), "utf8");
+const adFrame = fs.readFileSync(path.join(root, "dist", "ad-frame.html"), "utf8");
 assert.match(adLoader, /usehandy\.online/);
 assert.match(adLoader, /https:\/\/bauval\.org\/22\/5328d0f437aa3959075485df90831b7d/);
+assert.match(adLoader, /sandbox/);
+assert.match(adFrame, /<aside id="adsterra-banner" aria-label="Advertisement"><\/aside>/);
+assert.match(adFrame, /<script src="\/ad-loader\.js" defer><\/script>/);
+assert.match(headers, /\/ad-frame\.html\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy:[^\r\n]*script-src 'self' 'unsafe-inline' https:\/\/bauval\.org/);
+assert.doesNotMatch(
+  globalCsp,
+  /script-src[^;]*'unsafe-inline'/,
+  "Inline scripts must remain blocked outside the isolated ad frame."
+);
 assert(serviceWorker.includes('"/ad-loader.js"'), "The ad loader should be available offline.");
-for (const [hostname, expectedLoads] of [["usehandy.online", 1], ["www.usehandy.online", 1], ["preview.pages.dev", 0]]) {
+for (const { hostname, pathname, expectedFrames, expectedScripts } of [
+  { hostname: "usehandy.online", pathname: "/", expectedFrames: 1, expectedScripts: 0 },
+  { hostname: "www.usehandy.online", pathname: "/calculator/", expectedFrames: 1, expectedScripts: 0 },
+  { hostname: "usehandy.online", pathname: "/ad-frame.html", expectedFrames: 0, expectedScripts: 1 },
+  { hostname: "preview.pages.dev", pathname: "/", expectedFrames: 0, expectedScripts: 0 }
+]) {
+  const frames = [];
   const scripts = [];
-  const banner = { append: (script) => scripts.push(script) };
-  const window = { location: { hostname }, addEventListener() {} };
+  const banner = {
+    append: (script) => scripts.push(script),
+    replaceChildren: (frame) => frames.push(frame)
+  };
+  const window = { location: { hostname, pathname }, addEventListener() {} };
   const document = {
     readyState: "complete",
     getElementById: (id) => id === "adsterra-banner" ? banner : null,
-    createElement: () => ({ dataset: {} }),
+    createElement: (tag) => ({
+      tagName: tag,
+      dataset: {},
+      attributes: {},
+      setAttribute(name, value) {
+        this.attributes[name] = value;
+      }
+    }),
     addEventListener() {}
   };
   vm.runInNewContext(adLoader, { window, document });
-  assert.equal(scripts.length, expectedLoads, `Adsterra should load only on the canonical site, not ${hostname}.`);
-  if (expectedLoads) {
+  assert.equal(frames.length, expectedFrames, `The ad frame should be isolated on ${hostname}${pathname}.`);
+  assert.equal(scripts.length, expectedScripts, `Adsterra should only load inside its isolated frame on ${hostname}${pathname}.`);
+  if (expectedFrames) {
+    assert.equal(frames[0].src, "/ad-frame.html");
+    assert.equal(frames[0].width, "320");
+    assert.equal(frames[0].height, "50");
+    assert.equal(frames[0].attributes.frameborder, "0");
+    assert.equal(
+      frames[0].attributes.sandbox,
+      "allow-scripts allow-popups allow-popups-to-escape-sandbox"
+    );
+  }
+  if (expectedScripts) {
     assert.equal(scripts[0].src, "https://bauval.org/22/5328d0f437aa3959075485df90831b7d");
     assert.equal(scripts[0].async, true);
     assert.equal(scripts[0].dataset.cfasync, "false");
