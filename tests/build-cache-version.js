@@ -120,11 +120,22 @@ assert.match(adLoader, /sandbox/);
 assert.match(adFrame, /<aside id="adsterra-banner" aria-label="Advertisement"><\/aside>/);
 assert(adFrame.includes(`<script src="/ad-loader.js?v=${adLoaderVersion}" defer></script>`));
 assert(!fs.existsSync(path.join(root, "dist", "ad-frame.html")));
-assert.match(headers, /\/ad-frame\/\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy:[^\r\n]*script-src 'self' 'unsafe-inline' https:\/\/bauval\.org/);
+assert.match(
+  headers,
+  /\/ad-frame\/\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy:[^\r\n]*script-src 'self' 'unsafe-inline' 'unsafe-eval' https:\/\/bauval\.org https:\/\/static\.cloudflareinsights\.com/
+);
+const adFrameCsp = headers.match(/\/ad-frame\/\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy: ([^\r\n]+)/)?.[1];
+assert(adFrameCsp, "The isolated ad frame should have its own CSP.");
+assert.match(adFrameCsp, /connect-src[^;]*https:\/\/static\.cloudflareinsights\.com/);
 assert.doesNotMatch(
   globalCsp,
   /script-src[^;]*'unsafe-inline'/,
   "Inline scripts must remain blocked outside the isolated ad frame."
+);
+assert.doesNotMatch(
+  globalCsp,
+  /script-src[^;]*'unsafe-eval'/,
+  "Dynamic evaluation must remain blocked outside the isolated ad frame."
 );
 assert(serviceWorker.includes('"/ad-loader.js"'), "The ad loader should be available offline.");
 for (const { hostname, pathname, expectedFrames, expectedScripts } of [
