@@ -49,6 +49,8 @@ assert.equal(
 const toolsPage = fs.readFileSync(path.join(root, "dist", "tools", "index.html"), "utf8");
 assert.match(toolsPage, /<title>Free Online Tools Directory \| UseHandy<\/title>/);
 assert.match(toolsPage, /<link rel="canonical" href="https:\/\/usehandy\.online\/tools\/">/);
+assert.match(toolsPage, /<body class="tools-directory">/);
+assert.match(toolsPage, /<link rel="stylesheet" href="\/styles\.css\?v=[a-f0-9]{12}">/);
 assert.match(toolsPage, /<h1>All Free Online Tools<\/h1>/);
 const toolsDescription = toolsPage.match(/<meta name="description" content="([^"]+)">/)?.[1];
 assert(toolsDescription && toolsDescription.length <= 160, "Tools directory description should fit a typical search snippet.");
@@ -91,6 +93,8 @@ for (const page of toolPages) {
   assert(pageHtml.includes(`<section class="tool-area" id="interactive-tool" aria-label="Interactive ${escapeHtml(page.name)}">`));
   assert(pageHtml.includes(`<meta property="og:url" content="${canonical}">`));
   assert.match(pageHtml, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.match(pageHtml, /<a href="\/tools\/"(?: aria-current="page")?>Tools<\/a>/);
+  assert.doesNotMatch(pageHtml, /href="\/#tools"/);
   assert(structuredData, `Generated page ${page.slug} should include structured data.`);
   assert.equal(JSON.parse(structuredData)["@graph"][0].url, canonical);
   assert(pageHtml.includes('<aside class="ad-banner-bottom" id="adsterra-banner" aria-label="Advertisement">'));

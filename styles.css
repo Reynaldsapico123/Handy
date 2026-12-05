@@ -3790,6 +3790,101 @@ body.dark .command-palette-action-icon,
 body.dark .welcome-icon { background: #302e43; }
 body.dark .connection-status[data-state="offline"] { color: #f3c27f; }
 
+body.tools-directory main {
+  width: min(1120px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 40px 0 64px;
+}
+body.tools-directory .page-hero {
+  margin: 0 0 24px;
+  padding: clamp(28px, 5vw, 56px);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 85% 15%, rgba(117, 89, 232, .12), transparent 38%),
+    var(--surface);
+}
+body.tools-directory .page-hero .intro { max-width: 760px; }
+body.tools-directory .page-hero h1 {
+  margin: 0;
+  font-size: clamp(38px, 5vw, 58px);
+  line-height: 1.05;
+  letter-spacing: -.04em;
+}
+body.tools-directory .page-hero .intro > p:not(.eyebrow) {
+  max-width: 720px;
+  margin: 16px 0 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+body.tools-directory .tool-jump {
+  display: inline-flex;
+  margin-top: 20px;
+  padding: 11px 18px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: #fff;
+  background: var(--accent);
+  font-weight: 750;
+  text-decoration: none;
+}
+body.tools-directory .tool-jump:hover { filter: brightness(.94); }
+body.tools-directory #tools-grid { scroll-margin-top: 100px; }
+body.tools-directory .tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
+  gap: 16px;
+}
+body.tools-directory .tool-card {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  gap: 8px 14px;
+  min-height: 168px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+body.tools-directory .tool-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 12px 30px rgba(45, 40, 75, .1);
+  transform: translateY(-2px);
+}
+body.tools-directory .tool-card-icon {
+  grid-column: 1;
+  grid-row: 1 / 4;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-size: 21px;
+}
+body.tools-directory .tool-card h3 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+}
+body.tools-directory .tool-card p {
+  grid-column: 2;
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+body.tools-directory .tool-card-link {
+  grid-column: 2;
+  align-self: end;
+  color: var(--accent-text);
+  font-weight: 750;
+  text-decoration: none;
+}
+body.tools-directory .tool-card-link:hover { text-decoration: underline; }
+body.dark.tools-directory .tool-card:hover { border-color: var(--accent-text); }
+
 .offline-recovery-status {
   min-height: 1.4em;
   margin: 12px 0 0;

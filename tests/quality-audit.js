@@ -64,7 +64,11 @@ async function closeAccessibilityTarget(page, modal) {
 
 const server = http.createServer((request, response) => {
   const pathname = new URL(request.url, "http://127.0.0.1").pathname;
-  const requestedPath = pathname === "/" ? "/index.html" : decodeURIComponent(pathname);
+  const requestedPath = pathname === "/"
+    ? "/index.html"
+    : pathname === "/tools/"
+      ? "/tools/index.html"
+      : decodeURIComponent(pathname);
   const filePath = path.resolve(root, `.${requestedPath}`);
   if (!filePath.startsWith(`${root}${path.sep}`)) {
     response.writeHead(403);
@@ -173,8 +177,44 @@ async function run() {
       });
     });
 
+    const previewUrl = `http://127.0.0.1:${server.address().port}`;
+    await page.goto(`${previewUrl}/tools/`, { waitUntil: "load" });
+    const toolsLayout = await page.evaluate(() => {
+      const grid = document.querySelector(".tools-grid");
+      const card = document.querySelector(".tool-card");
+      if (!grid || !card) throw new Error("Tools directory did not render its grid and cards.");
+      return {
+        gridDisplay: getComputedStyle(grid).display,
+        cardBorderStyle: getComputedStyle(card).borderStyle
+      };
+    });
+    if (toolsLayout.gridDisplay !== "grid" || toolsLayout.cardBorderStyle !== "solid") {
+      throw new Error(
+        `Tools directory styles did not load correctly: grid=${toolsLayout.gridDisplay}, border=${toolsLayout.cardBorderStyle}.`
+      );
+    }
+    console.log("Tools directory layout passed: cards render in a styled grid.");
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`${previewUrl}/tools/`, { waitUntil: "load" });
+    const mobileToolsLayout = await page.evaluate(() => {
+      const grid = document.querySelector(".tools-grid");
+      if (!grid) throw new Error("Tools directory did not render its grid on mobile.");
+      return {
+        columnCount: getComputedStyle(grid).gridTemplateColumns.split(/\s+/).length,
+        horizontalOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth
+      };
+    });
+    if (mobileToolsLayout.columnCount !== 1 || mobileToolsLayout.horizontalOverflow) {
+      throw new Error(
+        `Tools directory mobile layout failed: columns=${mobileToolsLayout.columnCount}, overflow=${mobileToolsLayout.horizontalOverflow}.`
+      );
+    }
+    console.log("Tools directory mobile layout passed: single-column cards without horizontal overflow.");
+
+    await page.setViewportSize({ width: 1280, height: 720 });
     const startedAt = Date.now();
-    await page.goto(`http://127.0.0.1:${server.address().port}/`, { waitUntil: "load" });
+    await page.goto(`${previewUrl}/`, { waitUntil: "load" });
     const performanceMetrics = await page.evaluate(() => {
       const navigation = performance.getEntriesByType("navigation")[0];
       const assets = performance.getEntriesByType("resource")

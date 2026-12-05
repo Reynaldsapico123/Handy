@@ -124,7 +124,7 @@ function renderToolPage(page) {
       </a>
       <nav class="site-nav" aria-label="Primary navigation">
         ${navigationLink("home", "/", "Home")}
-        ${navigationLink("tools", "/#tools", "Tools")}
+        ${navigationLink("tools", "/tools/", "Tools")}
         ${navigationLink("travel-kit", "/travel-kit/", "Travel Kit")}
         ${navigationLink("learn", "/learn/", "Learn")}
         ${navigationLink("about", "/about/", "About")}
@@ -234,6 +234,22 @@ for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     fs.copyFileSync(source, destination);
   }
 }
+
+const toolsIndexPath = path.join(dist, "tools", "index.html");
+const toolsStylesheetPath = path.join(dist, "styles.css");
+const toolsStylesheetVersion = crypto.createHash("sha256")
+  .update(fs.readFileSync(toolsStylesheetPath))
+  .digest("hex")
+  .slice(0, 12);
+const toolsIndexHtml = fs.readFileSync(toolsIndexPath, "utf8");
+const versionedToolsIndexHtml = toolsIndexHtml.replace(
+  'href="/styles.css"',
+  `href="/styles.css?v=${toolsStylesheetVersion}"`
+);
+if (versionedToolsIndexHtml === toolsIndexHtml) {
+  throw new Error("Could not version the tools directory stylesheet.");
+}
+fs.writeFileSync(toolsIndexPath, versionedToolsIndexHtml);
 
 // Keep tool fragments in a dedicated URL namespace so Cloudflare Pages clean
 // URLs cannot confuse /calculator.html with the /calculator/ SEO landing page.
