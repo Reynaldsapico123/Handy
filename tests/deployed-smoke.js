@@ -52,15 +52,21 @@ async function run() {
     assert.match(policy, /default-src 'self'/);
     assert.match(
       policy,
-      /connect-src 'self' https:\/\/open\.er-api\.com https:\/\/llpdsgvnhggzydbhvjjm\.supabase\.co https:\/\/api\.paymongo\.com/
+      /script-src 'self' https:\/\/bauval\.org https:\/\/static\.cloudflareinsights\.com/
+    );
+    assert.doesNotMatch(policy, /script-src[^;]*'unsafe-(?:inline|eval)'/);
+    assert.match(policy, /frame-src 'self' https:\/\/bauval\.org/);
+    assert.match(
+      policy,
+      /connect-src 'self' https:\/\/open\.er-api\.com https:\/\/llpdsgvnhggzydbhvjjm\.supabase\.co https:\/\/api\.paymongo\.com https:\/\/bauval\.org/
     );
     const permissionsPolicy = response.headers()["permissions-policy"];
     assert(permissionsPolicy, "The deployment is missing the Permissions Policy header.");
     assert.match(permissionsPolicy, /camera=\(self\)/);
     assert.match(permissionsPolicy, /geolocation=\(\)/);
     assert.match(permissionsPolicy, /microphone=\(\)/);
-    assert.strictEqual(await page.title(), "Free Online Tools for Everyday Tasks | UseHandy");
-    assert.strictEqual(await page.locator(".tool-card").count(), 10);
+    assert.strictEqual(await page.title(), "Free Online Tools: Calculator, Converter & More | UseHandy");
+    assert.strictEqual(await page.locator(".tool-entry").count(), 11);
     const liveBuildId = await page.evaluate(() =>
       document.querySelector('meta[name="handy-build"]')?.content || "unknown"
     );
@@ -80,14 +86,16 @@ async function run() {
 
     await page.evaluate(() => window.navigateHandyPage("tools"));
 
-    for (const [buttonName, modalSelector] of [
-      ["Open Calculator", "#calculatorModal"],
-      ["Open Unit Converter", "#unitConverterModal"],
-      ["Open Bill Splitter", "#billSplitterModal"],
-      ["Open World Clock", "#worldClockModal"],
-      ["Open Currency Exchange", "#currencyModal"]
+    for (const [toolName, modalSelector] of [
+      ["Calculator", "#calculatorModal"],
+      ["Unit Converter", "#unitConverterModal"],
+      ["Bill Splitter", "#billSplitterModal"],
+      ["World Clock", "#worldClockModal"],
+      ["Currency Exchange", "#currencyModal"]
     ]) {
-      await page.getByRole("button", { name: buttonName }).click();
+      await page.keyboard.press("Control+K");
+      await page.fill("#commandPaletteInput", toolName);
+      await page.locator("#commandPaletteList [data-command-index]").first().click();
       await page.waitForSelector(`${modalSelector}:not([hidden])`);
       if (modalSelector === "#currencyModal") {
         await page.waitForFunction(() => {
@@ -99,7 +107,9 @@ async function run() {
       await page.locator(modalSelector).waitFor({ state: "hidden" });
     }
 
-    await page.getByRole("button", { name: "Open Color Converter" }).click();
+    await page.keyboard.press("Control+K");
+    await page.fill("#commandPaletteInput", "Color Converter");
+    await page.locator("#commandPaletteList [data-command-index]").first().click();
     await page.waitForSelector("#colorModal:not([hidden])");
     await page.fill("#hexInput", "#00ff00");
     assert.strictEqual(await page.locator("#rgbOutput").textContent(), "0, 255, 0");
@@ -108,7 +118,9 @@ async function run() {
     await page.locator("#colorModal").waitFor({ state: "hidden" });
 
     await page.evaluate(() => { window.isHandyPremium = () => true; });
-    await page.getByRole("button", { name: "Open Password Generator" }).click();
+    await page.keyboard.press("Control+K");
+    await page.fill("#commandPaletteInput", "Password Generator");
+    await page.locator("#commandPaletteList [data-command-index]").first().click();
     await page.waitForSelector("#passwordModal:not([hidden])");
     await page.click("#generatePassword");
     assert.strictEqual(
@@ -125,7 +137,10 @@ async function run() {
     await page.locator("#guidesModal").waitFor({ state: "hidden" });
 
     await page.evaluate(() => window.navigateHandyPage("tools"));
-    await page.getByRole("button", { name: "Scan QR code" }).click();
+    await page.getByRole("link", { name: /Use QR Scanner/ }).click();
+    await page.waitForURL(/\/qr-code-scanner\/$/);
+    assert.strictEqual(await page.title(), "Free QR Code Scanner Online – UseHandy");
+    await page.goto(new URL("/?tool=qr&mode=scan", deploymentUrl).href, { waitUntil: "networkidle" });
     await page.waitForSelector("#qrModal:not([hidden])");
     await page.waitForSelector("#qrScanTab");
     const qrImage = await page.evaluate(() => {
@@ -160,6 +175,7 @@ async function run() {
     await page.waitForFunction(() => document.querySelector("#qrCameraFrame").hidden);
     await page.keyboard.press("Escape");
 
+    await page.evaluate(() => window.navigateHandyPage("tools"));
     await page.locator("#toolCustomizer summary").click();
     assert(await page.locator("#toolCustomizerList").isVisible());
     await page.click("#resetToolLayout");

@@ -113,6 +113,7 @@ function renderToolPage(page) {
   <link rel="canonical" href="${canonical}">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/tool-pages.css?v=${toolPageCssVersion}">
+  <script src="/ad-loader.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -161,12 +162,8 @@ function renderToolPage(page) {
       ${faqs}
     </section>
     <nav class="related" aria-label="Related tools"><h2>Related tools</h2><p>${related}</p></nav>
-    <div class="ad-banner-bottom" id="adsterra-banner">
-      <!-- Replace the comment below with your actual Adsterra ad code -->
-      <!-- Adsterra Ad Code Start -->
-      <div class="adsterra-placeholder">Advertisement</div>
-      <!-- Adsterra Ad Code End -->
-    </div>
+    <aside class="ad-banner-bottom" id="adsterra-banner" aria-label="Advertisement">
+    </aside>
   </main>
   <footer><a href="/">UseHandy</a> · Free everyday tools</footer>
 </body>
@@ -267,6 +264,7 @@ for (const page of toolPages) {
 
 const sitemapEntries = [
   { url: "https://usehandy.online/", changefreq: "weekly", priority: "1.0" },
+  { url: "https://usehandy.online/tools/", changefreq: "weekly", priority: "0.9" },
   ...toolPages.map((page) => ({
     url: `https://usehandy.online/${page.slug}/`,
     changefreq: "monthly",

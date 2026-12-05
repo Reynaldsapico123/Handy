@@ -37,9 +37,11 @@ async function main() {
 
   const csp = homeResponse.headers.get("content-security-policy") || "";
   assert.match(csp, /default-src 'self'/);
+  assert.match(csp, /script-src 'self' https:\/\/bauval\.org/);
+  assert.match(csp, /frame-src 'self' https:\/\/bauval\.org/);
   assert.match(
     csp,
-    /connect-src 'self' https:\/\/open\.er-api\.com https:\/\/llpdsgvnhggzydbhvjjm\.supabase\.co https:\/\/api\.paymongo\.com/
+    /connect-src 'self' https:\/\/open\.er-api\.com https:\/\/llpdsgvnhggzydbhvjjm\.supabase\.co https:\/\/api\.paymongo\.com https:\/\/bauval\.org/
   );
   assert(
     !homeResponse.headers.get("content-security-policy-report-only"),

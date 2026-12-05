@@ -150,6 +150,8 @@ h2 { margin: 0 0 12px; font-family: "Manrope", system-ui, sans-serif; font-size:
 .faq details p { margin-top: 8px; }
 .related p { margin: 0; }
 .related a { font-weight: 700; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.ad-banner-bottom { display: flex; align-items: center; justify-content: center; width: min(320px, 100%); min-height: 50px; margin: 24px auto; overflow: hidden; }
+.ad-banner-bottom iframe { max-width: 100%; }
 footer { justify-content: center; margin-top: 32px; border-top: 1px solid #292a34; border-bottom: 0; color: #a9abba; }
 @media (max-width: 860px) {
   .site-header { height: auto; min-height: 68px; }

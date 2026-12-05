@@ -216,7 +216,7 @@ async function initializeUnitConverter() {
   function close() {
     modal.hidden = true;
     document.body.style.overflow = "";
-    document.querySelector('[aria-label="Open Unit Converter"]').focus();
+    document.querySelector('[aria-label="Open Unit Converter"]')?.focus();
   }
 
   modal.querySelectorAll("[data-close-unit]").forEach((element) => element.addEventListener("click", close));

@@ -35,13 +35,19 @@ function getAccessibilityTarget(name) {
 }
 
 async function openAccessibilityTarget(page, target) {
-  if (target.name === "Helpful guides") {
-    await page.evaluate(() => window.navigateHandyPage("learn"));
-  } else if (target.modal !== "#accountModal") {
-    await page.evaluate(() => window.navigateHandyPage("tools"));
+  if (target.modal === "#accountModal") {
+    await page.locator(target.trigger).click();
+  } else {
+    if (target.premium) await page.evaluate(() => { window.isHandyPremium = () => true; });
+    const query = target.name === "QR Scanner"
+      ? "Scan QR code"
+      : target.name === "Currency"
+        ? "Currency Exchange"
+        : target.name;
+    await page.keyboard.press("Control+k");
+    await page.fill("#commandPaletteInput", query);
+    await page.locator("#commandPaletteList [data-command-index]").first().click();
   }
-  if (target.premium) await page.evaluate(() => { window.isHandyPremium = () => true; });
-  await page.locator(target.trigger).click();
   const modal = page.locator(target.modal);
   await modal.waitFor({ state: "visible" });
   await modal.evaluate(async (dialog) => {
@@ -194,6 +200,7 @@ async function run() {
 
     await page.addScriptTag({ path: require.resolve("axe-core/axe.min.js") });
     await page.evaluate(() => window.navigateHandyPage("travelKit"));
+    await page.waitForFunction(() => typeof window.getTripItineraryData === "function");
     await assertAccessible(page, "Itinerary notes section", ".itinerary-notes-section");
     await page.evaluate(() => window.navigateHandyPage("home"));
     const viewports = [

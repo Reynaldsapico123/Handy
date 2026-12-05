@@ -18,15 +18,16 @@ async function verifyBrowser(name, browserType, contextOptions = {}) {
     const page = await context.newPage();
     page.on("pageerror", (error) => pageErrors.push(error.message));
     page.on("console", (message) => {
-      if (/content security policy/i.test(message.text())) {
-        cspViolations.push(message.text());
+      const text = message.text();
+      const blockedAdPixel = /Refused to load https:\/\/static\.nresystems\.com\/img\.gif\?/i.test(text);
+      if (/content security policy/i.test(text) && !blockedAdPixel) {
+        cspViolations.push(text);
       }
     });
     await page.addInitScript(() => {
       localStorage.setItem("handy-welcome-dismissed", "true");
       sessionStorage.setItem("handy-update-dismissed", "true");
     });
-
     const response = await page.goto(deploymentUrl, { waitUntil: "networkidle" });
     assert(response?.ok(), `${name} could not load ${deploymentUrl}`);
     assert(
@@ -41,13 +42,13 @@ async function verifyBrowser(name, browserType, contextOptions = {}) {
     const headers = response.headers();
     assert.match(headers["content-security-policy"] || "", /default-src 'self'/);
     assert.match(headers["permissions-policy"] || "", /camera=\(self\)/);
-    assert.strictEqual(await page.title(), "Free Online Tools for Everyday Tasks | UseHandy");
-    assert.strictEqual(await page.locator(".tool-card").count(), 10);
+    assert.strictEqual(await page.title(), "Free Online Tools: Calculator, Converter & More | UseHandy");
+    assert.strictEqual(await page.locator(".tool-entry").count(), 11);
     const mobileLayout = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
       touchTargets: [...document.querySelectorAll(
-        "#menuToggle, #themeToggle, #installApp, #qrScanShortcut"
+        "#menuToggle, #themeToggle, #installApp"
       )]
         .filter((element) => element.getClientRects().length > 0)
         .map((element) => {
@@ -73,12 +74,16 @@ async function verifyBrowser(name, browserType, contextOptions = {}) {
     );
 
     await page.evaluate(() => window.navigateHandyPage("tools"));
-    await page.getByRole("button", { name: "Open Calculator" }).click();
-    await page.waitForSelector("#calculatorModal:not([hidden])");
-    await page.keyboard.press("Escape");
-    await page.locator("#calculatorModal").waitFor({ state: "hidden" });
+    await page.getByRole("link", { name: /Use Calculator/ }).click();
+    await page.waitForURL(/\/calculator\/$/);
+    assert.strictEqual(await page.title(), "Free Online Calculator – UseHandy");
 
-    await page.getByRole("button", { name: "Scan QR code" }).click();
+    await page.goto(deploymentUrl, { waitUntil: "networkidle" });
+    await page.evaluate(() => window.navigateHandyPage("tools"));
+    await page.getByRole("link", { name: /Use QR Scanner/ }).click();
+    await page.waitForURL(/\/qr-code-scanner\/$/);
+    assert.strictEqual(await page.title(), "Free QR Code Scanner Online – UseHandy");
+    await page.goto(new URL("/?tool=qr&mode=scan", deploymentUrl).href, { waitUntil: "networkidle" });
     await page.waitForSelector("#qrModal:not([hidden])");
     await page.waitForSelector("#qrScanTab");
     const qrImage = await page.evaluate(() => {

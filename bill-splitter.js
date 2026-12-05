@@ -15,9 +15,7 @@ async function initializeBillSplitter() {
   });
 
   const mount = document.querySelector("#billSplitterMount");
-  const fragmentUrl = new URL("bill-splitter.html", window.location.href);
-  fragmentUrl.searchParams.set("v", buildId);
-  const response = await fetch(fragmentUrl);
+  const response = await window.handyFetchToolFragment("bill-splitter");
   if (!response.ok) throw new Error("Could not load the bill splitter");
   mount.innerHTML = await response.text();
 

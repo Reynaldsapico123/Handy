@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const vm = require("node:vm");
 
 const root = path.resolve(__dirname, "..");
 const toolPages = require(path.join(root, "tool-pages.js"));
@@ -29,6 +30,9 @@ assert(
   "The production service-worker cache should match the app build ID."
 );
 assert.match(html, /<link rel="canonical" href="https:\/\/usehandy\.online\/">/);
+assert.match(html, /<title>Free Online Tools: Calculator, Converter &amp; More \| UseHandy<\/title>/);
+const homepageDescription = html.match(/<meta name="description" content="([^"]+)">/)?.[1];
+assert(homepageDescription && homepageDescription.length <= 160, "Homepage description should fit a typical search snippet.");
 assert.match(html, /<meta property="og:image" content="https:\/\/usehandy\.online\/social-preview\.svg">/);
 assert.match(html, /<meta name="twitter:image" content="https:\/\/usehandy\.online\/social-preview\.svg">/);
 const websiteStructuredData = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
@@ -42,10 +46,28 @@ assert.equal(
   websiteGraph.find((item) => item["@type"] === "ItemList")?.numberOfItems,
   11
 );
+const toolsPage = fs.readFileSync(path.join(root, "dist", "tools", "index.html"), "utf8");
+assert.match(toolsPage, /<title>Free Online Tools Directory \| UseHandy<\/title>/);
+assert.match(toolsPage, /<link rel="canonical" href="https:\/\/usehandy\.online\/tools\/">/);
+assert.match(toolsPage, /<h1>All Free Online Tools<\/h1>/);
+const toolsDescription = toolsPage.match(/<meta name="description" content="([^"]+)">/)?.[1];
+assert(toolsDescription && toolsDescription.length <= 160, "Tools directory description should fit a typical search snippet.");
+const toolsStructuredData = JSON.parse(
+  toolsPage.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || "null"
+);
+assert.equal(toolsStructuredData["@type"], "CollectionPage");
+assert.equal(toolsStructuredData.mainEntity.numberOfItems, 11);
+const listedToolUrls = toolsStructuredData.mainEntity.itemListElement.map((item) => item.url);
+for (const url of listedToolUrls) {
+  assert(toolsPage.includes(`href="${new URL(url).pathname}"`), `Tools directory should link to ${url}.`);
+}
+assert.equal((toolsPage.match(/class="tool-card"/g) || []).length, 11);
+assert.match(serviceWorker, /"\/tools\/"/);
+assert.match(html, /<aside class="ad-banner-bottom" id="adsterra-banner" aria-label="Advertisement">/);
 assert.match(sitemap, /<loc>https:\/\/usehandy\.online\/<\/loc>/);
 assert.deepEqual(
   sitemapUrls,
-  ["https://usehandy.online/", ...toolPages.map(({ slug }) => `https://usehandy.online/${slug}/`)],
+  ["https://usehandy.online/", "https://usehandy.online/tools/", ...toolPages.map(({ slug }) => `https://usehandy.online/${slug}/`)],
   "The sitemap should list the homepage and every generated SEO page exactly once."
 );
 assert.doesNotMatch(sitemap, /<lastmod>/, "The sitemap should not claim unchanged pages were modified at build time.");
@@ -53,6 +75,10 @@ assert.doesNotMatch(sourceSitemap, /<lastmod>/, "The checked-in sitemap should n
 assert.match(robots, /^User-agent: \*\r?\nAllow: \/\r?\n\r?\nSitemap: https:\/\/usehandy\.online\/sitemap\.xml\r?\n?$/);
 assert.match(html, /<a href="\/learn\/" class="learn-link">Explore guides/);
 assert.match(html, /<a class="brand" href="\/"/);
+assert.match(headers, /script-src 'self' https:\/\/bauval\.org https:\/\/static\.cloudflareinsights\.com/);
+assert.doesNotMatch(headers, /script-src[^;]*'unsafe-(?:inline|eval)'/);
+assert.match(headers, /frame-src 'self' https:\/\/bauval\.org/);
+assert.match(headers, /connect-src[^;]*https:\/\/bauval\.org/);
 for (const page of toolPages) {
   const pageHtml = fs.readFileSync(path.join(root, "dist", page.slug, "index.html"), "utf8");
   const canonical = `https://usehandy.online/${page.slug}/`;
@@ -67,15 +93,45 @@ for (const page of toolPages) {
   assert.match(pageHtml, /<meta name="twitter:card" content="summary_large_image">/);
   assert(structuredData, `Generated page ${page.slug} should include structured data.`);
   assert.equal(JSON.parse(structuredData)["@graph"][0].url, canonical);
+  assert(pageHtml.includes('<aside class="ad-banner-bottom" id="adsterra-banner" aria-label="Advertisement">'));
+  assert(pageHtml.includes('<script src="/ad-loader.js" defer></script>'));
+  assert.doesNotMatch(pageHtml, /<script>\s*atOptions\s*=/);
+}
+const adLoader = fs.readFileSync(path.join(root, "ad-loader.js"), "utf8");
+assert.match(adLoader, /usehandy\.online/);
+assert.match(adLoader, /https:\/\/bauval\.org\/22\/5328d0f437aa3959075485df90831b7d/);
+assert(serviceWorker.includes('"/ad-loader.js"'), "The ad loader should be available offline.");
+for (const [hostname, expectedLoads] of [["usehandy.online", 1], ["www.usehandy.online", 1], ["preview.pages.dev", 0]]) {
+  const scripts = [];
+  const banner = { append: (script) => scripts.push(script) };
+  const window = { location: { hostname }, addEventListener() {} };
+  const document = {
+    readyState: "complete",
+    getElementById: (id) => id === "adsterra-banner" ? banner : null,
+    createElement: () => ({ dataset: {} }),
+    addEventListener() {}
+  };
+  vm.runInNewContext(adLoader, { window, document });
+  assert.equal(scripts.length, expectedLoads, `Adsterra should load only on the canonical site, not ${hostname}.`);
+  if (expectedLoads) {
+    assert.equal(scripts[0].src, "https://bauval.org/22/5328d0f437aa3959075485df90831b7d");
+    assert.equal(scripts[0].async, true);
+    assert.equal(scripts[0].dataset.cfasync, "false");
+    assert.equal(window.atOptions.width, 320);
+    assert.equal(window.atOptions.height, 50);
+  }
 }
 for (const assetPath of [
   ...[...html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/gi)]
-    .map(([, src]) => new URL(src, "https://handy.example").pathname),
+    .map(([, src]) => new URL(src, "https://handy.example"))
+    .filter(({ origin }) => origin === "https://handy.example")
+    .map(({ pathname }) => pathname),
   "/account.js",
   "/trip-sharing-itinerary.js",
   "/trip-print.js",
   "/password-generator.js",
-  "/color-converter.js"
+  "/color-converter.js",
+  "/ad-loader.js"
 ]) {
   const escapedPath = assetPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   assert.match(

@@ -62,89 +62,91 @@ async function run() {
       await page.goto(baseUrl.href, { waitUntil: "networkidle" });
       await page.waitForFunction(() =>
         typeof window.handyFetchToolFragment === "function" &&
-        document.querySelector("#qrScanShortcut")
+        document.querySelectorAll("#toolGrid a.tool-item").length === 11
       );
 
       const tools = [
         {
           name: "Calculator",
-          selector: '#toolGrid button[aria-label="Open Calculator"]',
+          command: "Calculator",
           modal: "#calculatorModal",
           readiness: "calculator"
         },
         {
           name: "Unit Converter",
-          selector: '#toolGrid button[aria-label="Open Unit Converter"]',
+          command: "Unit Converter",
           modal: "#unitConverterModal",
           readiness: "unit-converter"
         },
         {
           name: "Bill Splitter",
-          selector: '#toolGrid button[aria-label="Open Bill Splitter"]',
+          command: "Bill Splitter",
           modal: "#billSplitterModal",
           readiness: "bill-splitter"
         },
         {
           name: "Recipe Scaler",
-          selector: '#toolGrid button[aria-label="Open Recipe Scaler"]',
+          command: "Recipe Scaler",
           modal: "#recipeScalerModal",
           readiness: "recipe-scaler"
         },
         {
           name: "World Clock",
-          selector: '#toolGrid button[aria-label="Open World Clock"]',
+          command: "World Clock",
           modal: "#worldClockModal",
           readiness: "world-clock"
         },
         {
           name: "Currency",
-          selector: '#toolGrid button[aria-label="Open Currency Exchange"]',
+          command: "Currency Exchange",
           modal: "#currencyModal",
           readiness: "currency"
         },
         {
           name: "Timer",
-          selector: '#toolGrid button[aria-label="Open Timer and Stopwatch"]',
+          command: "Timer & Stopwatch",
           modal: "#timerModal",
           readiness: "timer"
         },
         {
           name: "Password Generator",
-          selector: '#toolGrid button[aria-label="Open Password Generator"]',
+          command: "Password Generator",
           modal: "#passwordModal",
           readiness: "password",
           premium: true
         },
         {
           name: "Color Converter",
-          selector: '#toolGrid button[aria-label="Open Color Converter"]',
+          command: "Color Converter",
           modal: "#colorModal",
           readiness: "color"
         },
         {
           name: "QR scanner",
-          selector: "#qrScanShortcut",
+          command: "Scan QR code",
           modal: "#qrModal",
           readiness: "qr"
         },
         {
           name: "Guides",
-          selector: ".learn-link",
+          command: "Helpful guides",
           modal: "#guidesModal",
           readiness: "guides"
         }
       ];
 
       for (const [index, tool] of tools.entries()) {
-        await page.evaluate((pageId) => window.navigateHandyPage(pageId), tool.name === "Guides" ? "learn" : "tools");
+        await page.keyboard.press("Control+K");
+        await page.fill("#commandPaletteInput", tool.command);
+        await page.waitForSelector("#commandPaletteList [data-command-index]");
         const marker = `handy-tool-open-${index}`;
-        await page.evaluate(({ selector, markerName }) => {
-          const button = document.querySelector(selector);
-          if (!button) throw new Error(`Could not find the ${selector} tool button.`);
+        await page.evaluate((markerName) => {
+          const button = document.querySelector("#commandPaletteList [data-command-index]");
+          if (!button) throw new Error("Could not find the command palette action.");
           button.addEventListener("pointerdown", () => performance.mark(markerName), { once: true });
-        }, { selector: tool.selector, markerName: marker });
+        }, marker);
         if (tool.premium) await page.evaluate(() => { window.isHandyPremium = () => true; });
-        await page.locator(tool.selector).tap();
+        await page.locator("#commandPaletteList [data-command-index]").first().tap();
         await page.waitForFunction((readiness) => {
           const visible = (selector) => {
             const element = document.querySelector(selector);

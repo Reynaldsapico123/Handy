@@ -20,9 +20,11 @@ const server = http.createServer((request, response) => {
   const requestPath = requestUrl.pathname;
   const pagePath = requestPath === "/" ? "/index.html" : requestPath;
   const requestedPath = path.extname(pagePath) ? pagePath : `${pagePath}.html`;
-  const filePath = requestPath !== "/" && requestPath.endsWith("/")
-    ? path.resolve(root, "dist", `.${requestPath}`, "index.html")
-    : path.resolve(root, `.${requestedPath}`);
+  const filePath = requestPath.startsWith("/fragments/")
+    ? path.resolve(root, "dist", `.${requestPath}`)
+    : requestPath !== "/" && requestPath.endsWith("/")
+      ? path.resolve(root, "dist", `.${requestPath}`, "index.html")
+      : path.resolve(root, `.${requestedPath}`);
   if (!filePath.startsWith(root)) {
     response.writeHead(403);
     response.end("Forbidden");
@@ -71,6 +73,8 @@ async function run() {
       /\/(?:calculator|unit-converter|timer|guides|world-clock|currency|qr-code|password-generator|color-converter)\.js$/.test(pathname)
       || pathname.endsWith("/qrcode-generator/dist/qrcode.js")
       || pathname.endsWith("/jsqr/dist/jsQR.js")
+      || pathname.endsWith("/vendor/qrcode.js")
+      || pathname.endsWith("/vendor/jsQR.js")
     ) {
       requestedToolScripts.add(pathname);
     }
@@ -119,6 +123,42 @@ async function run() {
 
   try {
     await page.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
+    const cachedFragmentResult = await page.evaluate(async () => {
+      const buildId = document.querySelector('meta[name="handy-build"]')?.content;
+      const fragmentUrl = new URL(`/fragments/calculator.html?v=${buildId}`, window.location.href);
+      const cacheName = "handy-fragment-fallback-test";
+      const cache = await caches.open(cacheName);
+      const originalFetch = window.fetch;
+      let networkFetchUsed = false;
+      await cache.put(fragmentUrl, new Response('<div id="cached-fragment">ready</div>', {
+        headers: { "Content-Type": "text/html" }
+      }));
+      window.fetch = async (input, init) => {
+        const requestUrl = new URL(input instanceof Request ? input.url : input, window.location.href);
+        if (requestUrl.pathname === "/fragments/calculator.html") {
+          networkFetchUsed = true;
+          throw new TypeError("Simulated network failure.");
+        }
+        return originalFetch.call(window, input, init);
+      };
+      try {
+        const response = await window.handyFetchToolFragment("calculator");
+        return { ok: response.ok, text: await response.text(), networkFetchUsed };
+      } finally {
+        window.fetch = originalFetch;
+        await caches.delete(cacheName);
+      }
+    });
+    assert.deepStrictEqual(cachedFragmentResult, {
+      ok: true,
+      text: '<div id="cached-fragment">ready</div>',
+      networkFetchUsed: false
+    }, "Tool fragments should use their build-matched cached copy before network fetches.");
+    assert.strictEqual(await page.evaluate(() =>
+      performance.getEntriesByType("resource").some((entry) =>
+        new URL(entry.name).pathname.endsWith("/itinerary-notes.js")
+      )
+    ), false, "Travel planning code should not load on the homepage.");
     await page.setViewportSize({ width: 390, height: 640 });
     const mobileHeader = await page.locator(".header").boundingBox();
     const mobileHomeHeadline = await page.locator(".hero.active h1").boundingBox();
@@ -215,8 +255,8 @@ async function run() {
     } finally {
       await accountScopeContext.close();
     }
-    assert.strictEqual(await page.title(), "Free Online Tools for Everyday Tasks | UseHandy");
-    assert.strictEqual(await page.locator(".tool-card").count(), 10);
+    assert.strictEqual(await page.title(), "Free Online Tools: Calculator, Converter & More | UseHandy");
+    assert.strictEqual(await page.locator(".tool-entry").count(), 11);
     assert.strictEqual(await page.locator("#tools").isVisible(), false, "Tool cards should be exclusive to the Tools page.");
     assert.strictEqual(await page.locator("#adBannerSlot").count(), 0, "The inactive ad placeholder should not be displayed.");
     await page.evaluate(() => window.navigateHandyPage("tools"));
@@ -322,12 +362,12 @@ async function run() {
 
     await page.evaluate(() => window.navigateHandyPage("tools"));
     await page.click("[data-tool-category='calculate']");
-    assert.strictEqual(await page.locator("#toolGrid .tool-card:not(.hidden)").count(), 3);
+    assert.strictEqual(await page.locator("#toolGrid .tool-entry:visible").count(), 3);
     await page.click("[data-tool-category='all']");
     await page.evaluate(() => window.navigateHandyPage("home"));
     await page.fill("#searchInput", "timer");
     await page.keyboard.press("Enter");
-    assert.strictEqual(await page.locator("#toolGrid .tool-card:not(.hidden)").count(), 1);
+    assert.strictEqual(await page.locator("#toolGrid .tool-entry:visible").count(), 1);
     assert(await page.locator("#tools").isVisible(), "Submitting a search should open the Tools page.");
     await page.evaluate(() => window.navigateHandyPage("home"));
     await page.fill("#searchInput", "");
@@ -349,7 +389,7 @@ async function run() {
     await page.keyboard.press("Enter");
     await page.waitForTimeout(150);
     assert.strictEqual(requestedToolScripts.size, 0, "Filtering tools should not load tool modules.");
-    assert.strictEqual(await page.locator(".tool-card:not(.hidden)").count(), 1);
+    assert.strictEqual(await page.locator(".tool-entry:visible").count(), 1);
     assert.strictEqual(await page.locator("#searchInput").getAttribute("aria-expanded"), "false");
 
     await page.evaluate(() => window.navigateHandyPage("about"));
@@ -368,10 +408,10 @@ async function run() {
     await page.fill("#searchInput", "");
     await page.locator("#searchInput").dispatchEvent("input");
     await page.evaluate(() => window.navigateHandyPage("tools"));
-    await page.getByRole("button", { name: "Open Calculator" }).click();
-    await page.waitForSelector("#calculatorModal:not([hidden])");
-    await page.goBack({ waitUntil: "domcontentloaded" });
-    await page.waitForFunction(() => document.querySelector("#calculatorModal").hidden);
+    await page.getByRole("link", { name: /Use Calculator/ }).click();
+    await page.waitForURL(/\/calculator\/$/);
+    assert.strictEqual(await page.title(), "Free Online Calculator – UseHandy");
+    await page.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
 
     await page.evaluate(() => window.navigateHandyPage("home"));
     await page.fill("#searchInput", "t");
@@ -393,27 +433,27 @@ async function run() {
 
     await page.locator("#toolCustomizer summary").click();
     assert(await page.locator("#toolCustomizerList").isVisible());
-    const qrRow = page.locator("#toolCustomizerList .tool-customizer-row", { hasText: "QR Code Maker" });
+    const qrRow = page.locator("#toolCustomizerList .tool-customizer-row", { hasText: "QR Code Generator" });
     await qrRow.locator(".tool-visibility").click();
-    assert(await page.locator("#toolGrid .tool-card", { hasText: "QR Code Maker" }).evaluate((card) => card.hidden));
+    assert(await page.locator("#toolGrid .tool-entry", { hasText: "QR Code Generator" }).evaluate((card) => card.hidden));
     await qrRow.locator(".tool-visibility").click();
-    assert(await page.locator("#toolGrid .tool-card", { hasText: "QR Code Maker" }).evaluate((card) => !card.hidden));
-    const qrPositionBeforeMove = await page.locator("#toolGrid .tool-card").evaluateAll((cards) =>
-      cards.findIndex((card) => card.querySelector("h3").textContent === "QR Code Maker")
+    assert(await page.locator("#toolGrid .tool-entry", { hasText: "QR Code Generator" }).evaluate((card) => !card.hidden));
+    const qrPositionBeforeMove = await page.locator("#toolGrid .tool-entry").evaluateAll((cards) =>
+      cards.findIndex((card) => card.querySelector("h3").textContent === "QR Code Generator")
     );
-    await qrRow.locator(".tool-order-button[aria-label='Move QR Code Maker earlier']").click();
-    const qrPositionAfterMove = await page.locator("#toolGrid .tool-card").evaluateAll((cards) =>
-      cards.findIndex((card) => card.querySelector("h3").textContent === "QR Code Maker")
+    await qrRow.locator(".tool-order-button[aria-label='Move QR Code Generator earlier']").click();
+    const qrPositionAfterMove = await page.locator("#toolGrid .tool-entry").evaluateAll((cards) =>
+      cards.findIndex((card) => card.querySelector("h3").textContent === "QR Code Generator")
     );
     assert.strictEqual(qrPositionAfterMove, qrPositionBeforeMove - 1);
     await page.click("[data-personalization-preset='travel']");
-    assert.strictEqual(await page.locator("#toolGrid .tool-card:not([hidden])").count(), 4);
+    assert.strictEqual(await page.locator("#toolGrid .tool-entry:not([hidden])").count(), 4);
     assert.match(await page.locator("#personalizationPresetStatus").textContent(), /Travel preset is active/);
     await page.click("#resetToolLayout");
-    assert.strictEqual(await page.locator("#toolGrid .tool-card").first().locator("h3").textContent(), "Calculator");
+    assert.strictEqual(await page.locator("#toolGrid .tool-entry").first().locator("h3").textContent(), "Calculator");
     await page.locator("#toast .toast-action").filter({ hasText: "Undo" }).click();
     assert.match(await page.locator("#personalizationPresetStatus").textContent(), /Travel preset is active/);
-    assert.strictEqual(await page.locator("#toolGrid .tool-card:not([hidden])").count(), 4);
+    assert.strictEqual(await page.locator("#toolGrid .tool-entry:not([hidden])").count(), 4);
 
     await page.evaluate(() => {
       localStorage.setItem("handy-tool-usage", JSON.stringify({ Calculator: 3 }));
@@ -450,6 +490,8 @@ async function run() {
     );
     await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("tools") : null);
     await page.locator("#tools").waitFor({ state: "visible" });
+    await page.locator("#toolCustomizer summary").click();
+    await page.click("#resetToolLayout");
 
     const calculatorFavorite = page.getByRole("button", { name: "Favorite Calculator" });
     assert.strictEqual(await calculatorFavorite.getAttribute("aria-pressed"), "false");
@@ -457,11 +499,23 @@ async function run() {
     assert.strictEqual(await calculatorFavorite.getAttribute("aria-pressed"), "true");
     await calculatorFavorite.click();
 
-    await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=calculator", { waitUntil: "networkidle" });
     await page.waitForSelector("#calculatorModal:not([hidden])");
     assert(requestedToolScripts.has("/calculator.js"), "Opening a tool should load its module.");
     assert(requestedToolStyles.has("/calculator.css"), "Opening a tool should load its styles.");
     assert.strictEqual(requestedToolScripts.has("/timer.js"), false);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !new URL(location.href).searchParams.has("tool"));
+    await page.evaluate(() => {
+      const opener = document.createElement("button");
+      opener.id = "calculatorTestOpener";
+      opener.textContent = "Open calculator test";
+      opener.addEventListener("click", () => window.openCalculator());
+      document.body.append(opener);
+      opener.focus();
+      opener.click();
+    });
+    await page.waitForSelector("#calculatorModal:not([hidden])");
     assert(await page.evaluate(() => document.querySelector("#calculatorModal").contains(document.activeElement)));
     await page.evaluate(() => {
       const modal = document.querySelector("#calculatorModal");
@@ -542,9 +596,10 @@ async function run() {
     assert.strictEqual(new URL(page.url()).searchParams.get("tool"), "calculator");
     await page.keyboard.press("Escape");
     assert(await page.locator("#calculatorModal").evaluate((modal) => modal.hidden));
-    assert(await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).evaluate((button) => document.activeElement === button));
+    assert(await page.locator("#calculatorTestOpener").evaluate((button) => document.activeElement === button));
+    await page.locator("#calculatorTestOpener").evaluate((button) => button.remove());
     await page.waitForFunction(() => !new URL(location.href).searchParams.has("tool"));
-    await page.locator("#toolGrid").getByRole("button", { name: "Open Color Converter" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=color", { waitUntil: "networkidle" });
     await page.waitForSelector("#colorModal:not([hidden])");
     assert(requestedToolScripts.has("/color-converter.js"));
     assert(requestedToolStyles.has("/color-converter.css"));
@@ -558,17 +613,23 @@ async function run() {
     await page.keyboard.press("Escape");
     await page.locator("#colorModal").waitFor({ state: "hidden" });
 
+    await page.goto("http://127.0.0.1:4174/?tool=password", { waitUntil: "networkidle" });
+    await page.waitForFunction(() => typeof window.openPasswordGenerator === "function");
+    await page.keyboard.press("Escape");
+    await page.locator("#passwordModal").waitFor({ state: "hidden" });
     await page.evaluate(() => {
       window.__originalPremiumCheck = window.isHandyPremium;
       window.isHandyPremium = () => false;
+      window.openPasswordGenerator();
     });
-    await page.locator("#toolGrid").getByRole("button", { name: "Open Password Generator" }).click();
     await page.waitForFunction(() => document.querySelector("#toast")?.textContent.includes("Premium feature"));
     assert(await page.locator("#passwordModal").evaluate((modal) => modal.hidden));
     assert(requestedToolScripts.has("/password-generator.js"));
     assert(requestedToolStyles.has("/password-generator.css"));
-    await page.evaluate(() => { window.isHandyPremium = () => true; });
-    await page.locator("#toolGrid").getByRole("button", { name: "Open Password Generator" }).click();
+    await page.evaluate(() => {
+      window.isHandyPremium = () => true;
+      window.openPasswordGenerator();
+    });
     await page.waitForSelector("#passwordModal:not([hidden])");
     await page.locator("#passwordLength").evaluate((slider) => {
       slider.value = "24";
@@ -593,7 +654,7 @@ async function run() {
     await page.locator("#passwordModal").waitFor({ state: "hidden" });
     assert((await page.locator(".saved-tool").count()) >= 1);
 
-    await page.getByRole("button", { name: "Open Unit Converter" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=unit-converter", { waitUntil: "networkidle" });
     await page.waitForSelector("#unitConverterModal:not([hidden])");
     await page.selectOption("#unitCategory", "length");
     await page.selectOption("#unitFrom", "kilometer");
@@ -617,7 +678,7 @@ async function run() {
     assert(await page.locator("#unitCopy").isDisabled());
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: "Open Bill Splitter" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=bill-splitter", { waitUntil: "networkidle" });
     await page.waitForSelector("#billSplitterModal:not([hidden])");
     await page.fill("#billSubtotal", "100");
     await page.fill("#billTaxRate", "10");
@@ -651,7 +712,7 @@ async function run() {
     assert(await page.locator("#billResults").evaluate((results) => results.hidden));
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: "Open Recipe Scaler" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=recipe-scaler", { waitUntil: "networkidle" });
     await page.waitForSelector("#recipeScalerModal:not([hidden])");
     await page.fill("#recipeOriginalServings", "4");
     await page.fill("#recipeTargetServings", "2");
@@ -681,7 +742,7 @@ async function run() {
     assert(await page.locator("#recipeCopy").isDisabled());
     await page.keyboard.press("Escape");
 
-    await page.getByRole("button", { name: "Open Timer and Stopwatch" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=timer", { waitUntil: "networkidle" });
     await page.waitForSelector("#timerModal:not([hidden])");
     assert.strictEqual(await page.locator("#timerStart").getAttribute("aria-label"), "Start timer");
     await page.click("#timerStart");
@@ -1072,7 +1133,7 @@ async function run() {
       JSON.parse(localStorage.getItem("handy-timer-state"))?.endsAt
     )));
     await page.reload();
-    await page.getByRole("button", { name: "Open Timer and Stopwatch" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=timer", { waitUntil: "networkidle" });
     await page.waitForSelector("#timerModal:not([hidden])");
     assert.strictEqual(await page.locator("#timerStart").getAttribute("aria-label"), "Pause timer");
     const restoredTime = (await page.locator("#timerTime").textContent()).split(":").map(Number);
@@ -1095,7 +1156,7 @@ async function run() {
     assert.strictEqual(await page.locator("#timerLapList li").count(), 0);
     await page.keyboard.press("Escape");
 
-    await page.locator("#toolGrid").getByRole("button", { name: "Open World Clock" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=world-clock", { waitUntil: "networkidle" });
     await page.waitForSelector("#worldClockModal:not([hidden])");
     assert((await page.locator(".clock-card").count()) >= 3);
     await page.selectOption("#clockCity", "Asia/Tokyo");
@@ -1133,7 +1194,7 @@ async function run() {
     );
     await page.keyboard.press("Escape");
     await page.reload({ waitUntil: "networkidle" });
-    await page.locator("#toolGrid").getByRole("button", { name: "Open World Clock" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=world-clock", { waitUntil: "networkidle" });
     assert.strictEqual(await page.locator("#clockMeetingStart").inputValue(), "09:00");
     assert.strictEqual(await page.locator("#clockMeetingEnd").inputValue(), "17:00");
     assert.strictEqual(await page.locator("#clockMeetingDuration").inputValue(), "60");
@@ -1162,7 +1223,7 @@ async function run() {
       });
     });
     forceCurrencyOffline = true;
-    await page.locator("#toolGrid").getByRole("button", { name: "Open Currency Exchange" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=currency", { waitUntil: "networkidle" });
     await page.waitForSelector("#currencyModal:not([hidden])");
     await page.waitForFunction(() =>
       document.querySelector("#currencyStatus").textContent === "Live rates unavailable · Using reference rates · Tap Refresh to retry"
@@ -1180,7 +1241,7 @@ async function run() {
       await route.abort("timedout");
     };
     await page.route("https://open.er-api.com/v6/latest/USD", timeoutRoute);
-    await page.locator("#toolGrid").getByRole("button", { name: "Open Currency Exchange" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=currency", { waitUntil: "networkidle" });
     await page.waitForSelector("#currencyModal:not([hidden])");
     await page.waitForFunction(() =>
       document.querySelector("#currencyStatus").textContent.includes("timed out")
@@ -1189,7 +1250,7 @@ async function run() {
     assert(await page.locator("#currencyRefresh").isEnabled());
     await page.keyboard.press("Escape");
     await page.unroute("https://open.er-api.com/v6/latest/USD", timeoutRoute);
-    await page.locator("#toolGrid").getByRole("button", { name: "Open Currency Exchange" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=currency", { waitUntil: "networkidle" });
     await page.waitForSelector("#currencyModal:not([hidden])");
     await page.getByText(/Live rates · Updated/).waitFor();
     assert.notStrictEqual(await page.locator("#currencyResult").textContent(), "—");
@@ -1225,7 +1286,7 @@ async function run() {
     await page.keyboard.press("Escape");
     forceCurrencyOffline = true;
     await context.setOffline(true);
-    await page.locator("#toolGrid").getByRole("button", { name: "Open Currency Exchange" }).click();
+    await page.evaluate(() => window.openCurrency());
     await page.waitForSelector("#currencyModal:not([hidden])");
     await page.click("#currencyRefresh");
     await page.waitForFunction(() =>
@@ -1242,8 +1303,12 @@ async function run() {
           scannedAt: Date.now() - index * 1000
         }))
       ));
+      window.navigateHandyPage("tools");
     });
-    await page.getByRole("button", { name: "Scan QR code" }).click();
+    await page.getByRole("link", { name: /Use QR Scanner/ }).click();
+    await page.waitForURL(/\/qr-code-scanner\/$/);
+    assert.strictEqual(await page.title(), "Free QR Code Scanner Online – UseHandy");
+    await page.goto("http://127.0.0.1:4174/?tool=qr&mode=scan", { waitUntil: "networkidle" });
     await page.waitForSelector("#qrModal:not([hidden])");
     assert(requestedToolScripts.has("/qr-code.js"));
     assert(requestedToolScripts.has("/node_modules/qrcode-generator/dist/qrcode.js"));
@@ -1270,7 +1335,7 @@ async function run() {
     assert.strictEqual(await page.locator("#qrScanTab").getAttribute("aria-selected"), "true");
     await page.keyboard.press("Escape");
 
-    await page.locator("#toolGrid").getByRole("button", { name: "Open QR Code Maker" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=qr", { waitUntil: "networkidle" });
     await page.waitForSelector("#qrModal:not([hidden])");
     await page.fill("#qrText", "https://handy.example");
     await page.click("#qrGenerate");
@@ -1340,7 +1405,7 @@ async function run() {
     await page.waitForFunction(() => window.copiedToolLink === "https://scan-test.example");
     await page.reload({ waitUntil: "networkidle" });
     if (!await page.locator("#qrModal:not([hidden])").count()) {
-      await page.getByRole("button", { name: "Open QR Code Maker" }).click();
+      await page.goto("http://127.0.0.1:4174/?tool=qr&mode=scan", { waitUntil: "networkidle" });
       await page.waitForSelector("#qrModal:not([hidden])");
     }
     if (await page.locator("#qrScanTab").getAttribute("aria-selected") !== "true") {
@@ -1594,7 +1659,7 @@ async function run() {
       return navButton.getBoundingClientRect().width >= 44
         && navButton.getBoundingClientRect().height >= 44;
     }));
-    await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=calculator", { waitUntil: "networkidle" });
     await page.waitForSelector("#calculatorModal:not([hidden])");
     await page.waitForTimeout(250);
     assert(await page.evaluate(() => {
@@ -1613,6 +1678,7 @@ async function run() {
     );
     assert.strictEqual(hasHorizontalOverflow, false);
     await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("travelKit") : null);
+    await page.waitForFunction(() => typeof window.getTripItineraryData === "function");
     assert(await page.locator("#mobileTravelSave").isVisible());
     assert(await page.evaluate(() => {
       const section = document.querySelector("#travelKit");
@@ -1688,7 +1754,7 @@ async function run() {
       await offlinePage.waitForFunction(() => navigator.serviceWorker.controller !== null);
       await offlinePage.reload({ waitUntil: "networkidle" });
       await offlinePage.evaluate(() => window.navigateHandyPage("tools"));
-      await offlinePage.locator("#toolGrid").getByRole("button", { name: "Open Currency Exchange" }).click();
+      await offlinePage.goto("http://127.0.0.1:4174/?tool=currency", { waitUntil: "networkidle" });
       await offlinePage.waitForSelector("#currencyModal:not([hidden])");
       await offlinePage.waitForFunction(() =>
         /^(Live rates|Saved rates)/.test(document.querySelector("#currencyStatus").textContent)
@@ -1698,7 +1764,7 @@ async function run() {
       await offlinePage.keyboard.press("Escape");
       await offlineContext.setOffline(true);
       await offlinePage.reload({ waitUntil: "domcontentloaded" });
-      assert.strictEqual(await offlinePage.title(), "Free Online Tools for Everyday Tasks | UseHandy");
+      assert.strictEqual(await offlinePage.title(), "Free Online Tools: Calculator, Converter & More | UseHandy");
       await offlinePage.waitForSelector("#offlineNotice:not([hidden])");
       assert.match(await offlinePage.locator("#offlineNoticeText").textContent(), /You're offline/);
       assert.strictEqual(await offlinePage.locator("#connectionStatusText").textContent(), "Offline");
@@ -1733,22 +1799,22 @@ async function run() {
       assert.strictEqual(await offlinePage.locator("#sharedTripName").textContent(), "Offline trip");
       assert.strictEqual(await offlinePage.locator("#sharedTripDestination").textContent(), "Tokyo, Japan");
       await offlinePage.evaluate(() => window.navigateHandyPage("tools"));
-      await offlinePage.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
+      await offlinePage.goto("http://127.0.0.1:4174/?tool=calculator", { waitUntil: "domcontentloaded" });
       await offlinePage.waitForSelector("#calculatorModal:not([hidden])");
       await offlinePage.keyboard.press("Escape");
       const offlineTools = [
-        ["Open Unit Converter", "#unitConverterModal"],
-        ["Open Bill Splitter", "#billSplitterModal"],
-        ["Open Timer and Stopwatch", "#timerModal"],
-        ["Open World Clock", "#worldClockModal"],
-        ["Open QR Code Maker", "#qrModal"]
+        ["unit-converter", "#unitConverterModal"],
+        ["bill-splitter", "#billSplitterModal"],
+        ["timer", "#timerModal"],
+        ["world-clock", "#worldClockModal"],
+        ["qr", "#qrModal"]
       ];
-      for (const [buttonName, modalSelector] of offlineTools) {
-        await offlinePage.locator("#toolGrid").getByRole("button", { name: buttonName }).click();
+      for (const [toolId, modalSelector] of offlineTools) {
+        await offlinePage.goto(`http://127.0.0.1:4174/?tool=${toolId}`, { waitUntil: "domcontentloaded" });
         await offlinePage.waitForSelector(`${modalSelector}:not([hidden])`);
         await offlinePage.keyboard.press("Escape");
       }
-      await offlinePage.locator("#toolGrid").getByRole("button", { name: "Open Currency Exchange" }).click();
+      await offlinePage.goto("http://127.0.0.1:4174/?tool=currency", { waitUntil: "domcontentloaded" });
       await offlinePage.waitForSelector("#currencyModal:not([hidden])");
       await offlinePage.waitForFunction(() =>
         document.querySelector("#currencyStatus").textContent.startsWith("Offline · Using saved rates · Updated")
@@ -1756,7 +1822,7 @@ async function run() {
       assert.strictEqual(await offlinePage.locator("#currencyResult").textContent(), "75");
       assert.strictEqual(offlineRateRequests, 1);
       await offlinePage.keyboard.press("Escape");
-      await offlinePage.getByRole("button", { name: "Scan QR code" }).click();
+      await offlinePage.goto("http://127.0.0.1:4174/?tool=qr&mode=scan", { waitUntil: "domcontentloaded" });
       await offlinePage.waitForSelector("#qrModal:not([hidden])");
       const offlineQrImage = await offlinePage.evaluate(() => {
         const code = qrcode(0, "M");
@@ -1898,12 +1964,15 @@ async function run() {
         await caches.open("handy-recovery-test");
         await caches.open("unrelated-app-cache");
       });
-      const calculatorCard = directPage.locator("#toolGrid .tool-card").filter({ hasText: "Calculator" });
-      await calculatorCard.locator(".card-arrow").click();
+      await directPage.keyboard.press("Control+k");
+      await directPage.fill("#commandPaletteInput", "Calculator");
+      await directPage.locator("#commandPaletteList [data-command-index]").first().click();
       await directPage.waitForSelector("#calculatorModal:not([hidden])");
       await directPage.locator("#calculatorModal .modal-close").click();
       await directPage.evaluate(() => { delete window.openCalculator; });
-      await calculatorCard.locator(".card-arrow").click();
+      await directPage.keyboard.press("Control+k");
+      await directPage.fill("#commandPaletteInput", "Calculator");
+      await directPage.locator("#commandPaletteList [data-command-index]").first().click();
       await directPage.waitForURL(/recovered=development/);
       await directPage.waitForLoadState("networkidle");
       const recoveryState = await directPage.evaluate(async () => ({
@@ -1922,7 +1991,9 @@ async function run() {
 
       await directPage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
       await directPage.evaluate(() => window.navigateHandyPage("tools"));
-      await calculatorCard.locator(".card-arrow").click();
+      await directPage.keyboard.press("Control+k");
+      await directPage.fill("#commandPaletteInput", "Calculator");
+      await directPage.locator("#commandPaletteList [data-command-index]").first().click();
       await directPage.waitForSelector("#calculatorModal:not([hidden])");
       await directPage.locator("#calculatorModal .modal-close").click();
       await directPage.evaluate(() => {
@@ -1935,7 +2006,9 @@ async function run() {
           }
         });
       });
-      await calculatorCard.locator(".card-arrow").click();
+      await directPage.keyboard.press("Control+k");
+      await directPage.fill("#commandPaletteInput", "Calculator");
+      await directPage.locator("#commandPaletteList [data-command-index]").first().click();
       await directPage.waitForFunction(() =>
         document.querySelector("#toast .toast-action")?.textContent === "Reload"
       );
@@ -1961,7 +2034,9 @@ async function run() {
         });
       });
       await directPage.evaluate(() => window.navigateHandyPage("tools"));
-      await directPage.click("#qrScanShortcut");
+      await directPage.keyboard.press("Control+k");
+      await directPage.fill("#commandPaletteInput", "Scan QR code");
+      await directPage.locator("#commandPaletteList [data-command-index]").first().click();
       await directPage.waitForFunction(() =>
         document.querySelector("#toast .toast-action")?.textContent === "Reload"
       );
@@ -2006,6 +2081,7 @@ async function run() {
 
       await directPage.goto("http://127.0.0.1:4174/", { waitUntil: "networkidle" });
       await directPage.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("travelKit") : null);
+      await directPage.waitForFunction(() => typeof window.getTripItineraryData === "function");
       assert(await directPage.locator("[data-travel-action]").first().isDisabled());
       assert(await directPage.locator("#travelKitEmpty").isVisible());
       assert(await directPage.locator("#arrivalModeToggle").isVisible());
@@ -2541,6 +2617,7 @@ async function run() {
       await directPage.click("#closeSharedTrip");
       assert(await directPage.locator("#sharedTripView").evaluate((view) => view.hidden));
       await directPage.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("travelKit") : null);
+      await directPage.waitForFunction(() => typeof window.getTripItineraryData === "function");
       const tokyoId = await directPage.evaluate(() =>
         JSON.parse(localStorage.getItem("handy-travel-kit")).activeId
       );
@@ -3307,7 +3384,7 @@ async function run() {
             ]
           },
           "handy-theme": "dark",
-          "handy-favorite-tools": [document.querySelector(".tool-card h3").textContent],
+          "handy-favorite-tools": [document.querySelector(".tool-entry h3").textContent],
           "handy-timer-duration": { minutes: 15, seconds: 0 }
         },
         updated_at: "2026-11-30T12:00:00.000Z"
@@ -4092,7 +4169,7 @@ async function run() {
       history: JSON.parse(localStorage.getItem("handy-calculator-history")),
       qrSettings: JSON.parse(localStorage.getItem("handy-qr-settings"))
     }));
-    assert.deepStrictEqual(restoredBackupState.favorites, ["QR Code Maker"]);
+    assert.deepStrictEqual(restoredBackupState.favorites, ["QR Code Generator"]);
     assert.strictEqual(restoredBackupState.theme, "dark");
     assert.deepStrictEqual(restoredBackupState.currencyPair, stateBeforeRestore["handy-currency-pair"]);
     assert.deepStrictEqual(restoredBackupState.meetingPreferences, {
@@ -4179,7 +4256,7 @@ async function run() {
     );
     assert.strictEqual(await page.locator("#backupUndoPanel").isVisible(), false);
     await page.evaluate(() => window.navigateHandyPage ? window.navigateHandyPage("tools") : null);
-    await page.locator("#toolGrid").getByRole("button", { name: "Open Timer and Stopwatch" }).click();
+    await page.goto("http://127.0.0.1:4174/?tool=timer", { waitUntil: "networkidle" });
     assert.strictEqual(await page.locator("#timerMinutes").inputValue(), "0");
     assert.strictEqual(await page.locator("#timerSeconds").inputValue(), "0");
 

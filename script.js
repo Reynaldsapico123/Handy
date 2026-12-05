@@ -7,7 +7,27 @@ if (new URLSearchParams(window.location.search).has("embed")) {
 const themeToggle = document.querySelector("#themeToggle");
 const searchForm = document.querySelector("#searchForm");
 const searchInput = document.querySelector("#searchInput");
-const toolCards = [...document.querySelectorAll(".tool-card")];
+const toolGrid = document.querySelector("#toolGrid");
+toolGrid?.querySelectorAll(":scope > a.tool-item").forEach((link) => {
+  const entry = document.createElement("article");
+  entry.className = "tool-entry";
+  entry.dataset.category = link.dataset.category;
+  entry.dataset.name = link.dataset.name;
+  link.removeAttribute("data-category");
+  link.removeAttribute("data-name");
+  link.before(entry);
+  entry.append(link);
+});
+const toolCards = [...(toolGrid?.querySelectorAll(":scope > .tool-entry") || [])];
+const legacyToolNameAliases = {
+  "Currency Exchange": "Currency Converter",
+  "QR Code Maker": "QR Code Generator"
+};
+function canonicalToolName(name) {
+  return typeof name === "string" && Object.hasOwn(legacyToolNameAliases, name)
+    ? legacyToolNameAliases[name]
+    : name;
+}
 const toast = document.querySelector("#toast");
 const searchSuggestions = document.querySelector("#searchSuggestions");
 const searchSuggestionList = document.querySelector("#searchSuggestionList");
@@ -176,6 +196,12 @@ function navigateHandyPage(pageId, updateHistory = true) {
   if (updateHistory && window.location.hash !== `#${page}`) {
     window.history.pushState({ handyPage: page }, "", `#${page}`);
   }
+  if (page === "travelKit") {
+    loadScript("itinerary-notes.js").catch((error) => {
+      console.error("Could not load Travel Kit planning tools.", error);
+      showToast("Travel Kit planning tools could not be loaded.");
+    });
+  }
   if (page === "feedback") refreshHandyFeedbackAuth();
   window.scrollTo(0, 0);
 }
@@ -196,7 +222,19 @@ window.navigateHandyPage = navigateHandyPage;
 
 window.handyFetchToolFragment = async function (name) {
   // Fragments use a dedicated path to avoid collision with clean SEO routes.
-  const response = await fetch(`/fragments/${encodeURIComponent(name)}.html`);
+  const buildId = document.querySelector('meta[name="handy-build"]')?.content || "development";
+  const fragmentUrl = new URL(`/fragments/${encodeURIComponent(name)}.html`, window.location.href);
+  fragmentUrl.searchParams.set("v", buildId);
+  let response;
+  // The build ID makes the precached fragment immutable for this release.
+  if ("caches" in window) {
+    try {
+      response = await caches.match(fragmentUrl);
+    } catch (error) {
+      console.warn(`Could not read the cached ${name} tool panel.`, error);
+    }
+  }
+  if (!response?.ok) response = await fetch(fragmentUrl);
   if (!response.ok) throw new Error(`Could not load the ${name} tool panel.`);
   return response;
 };
@@ -623,7 +661,10 @@ updateNowButton.addEventListener("click", () => {
 function readStoredList(key) {
   try {
     const value = JSON.parse(localStorage.getItem(key));
-    return Array.isArray(value) ? value : [];
+    if (!Array.isArray(value)) return [];
+    return key === favoritesKey || key === recentKey
+      ? value.map(canonicalToolName)
+      : value;
   } catch {
     return [];
   }
@@ -662,13 +703,14 @@ function applyToolFilters() {
   const query = searchInput.value.trim().toLowerCase();
   let matches = 0;
   toolCards.forEach((card) => {
+    card.classList.remove("hidden");
     const categoryMatches = activeToolCategory === "all"
       || card.dataset.category === activeToolCategory;
     const queryMatches = !query
       || card.dataset.name.includes(query)
       || card.textContent.toLowerCase().includes(query);
     const isMatch = categoryMatches && queryMatches;
-    card.classList.toggle("hidden", !isMatch);
+    card.style.display = isMatch ? "" : "none";
     if (isMatch) matches += 1;
   });
   return matches;
@@ -718,8 +760,10 @@ function readToolLayout() {
   try {
     const stored = JSON.parse(localStorage.getItem(toolLayoutStorageKey) || "null");
     if (!stored || !Array.isArray(stored.order) || !Array.isArray(stored.hidden)) return null;
-    const order = stored.order.filter((name) => toolLayoutKeySet.has(name));
-    const hidden = stored.hidden.filter((name) => toolLayoutKeySet.has(name));
+    const order = [...new Set(stored.order.map(canonicalToolName))]
+      .filter((name) => toolLayoutKeySet.has(name));
+    const hidden = [...new Set(stored.hidden.map(canonicalToolName))]
+      .filter((name) => toolLayoutKeySet.has(name));
     const completeOrder = [
       ...order,
       ...customizableToolNames.filter((name) => !order.includes(name))
@@ -740,7 +784,7 @@ let toolLayout = readToolLayout() || {
 
 const personalizationPresets = {
   work: ["Calculator", "Unit Converter", "Timer & Stopwatch"],
-  travel: ["Currency Exchange", "World Clock", "QR Code Maker", "Unit Converter"],
+  travel: ["Currency Converter", "World Clock", "QR Code Generator", "Unit Converter"],
   study: ["Calculator", "Timer & Stopwatch", "World Clock"]
 };
 const personalizationPresetStatus = document.querySelector("#personalizationPresetStatus");
@@ -1017,11 +1061,26 @@ function renderSavedTools() {
   }).join("");
 
   savedToolsGrid.querySelectorAll("[data-open-tool]").forEach((button) => {
-    button.addEventListener("click", () => {
-      const card = toolCards.find((item) =>
-        item.querySelector("h3").textContent === button.dataset.openTool
-      );
-      card?.querySelector(".card-arrow").click();
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const name = button.dataset.openTool;
+      const slugMap = {
+        Calculator: "calculator",
+        "Unit Converter": "unit-converter",
+        "Bill Splitter": "bill-splitter",
+        "Recipe Scaler": "recipe-scaler",
+        "World Clock": "world-clock",
+        "Currency Exchange": "currency-converter",
+        "Timer & Stopwatch": "timer",
+        "QR Code Generator": "qr-code-generator",
+        "QR Code Scanner": "qr-code-scanner",
+        "Password Generator": "password-generator",
+        "Color Converter": "color-converter"
+      };
+      const slug = slugMap[name];
+      if (slug) {
+        window.location.href = `/${slug}/`;
+      }
     });
   });
 
@@ -1422,31 +1481,15 @@ function updateSuggestionSelection(suggestions) {
   }
 }
 
-document.querySelectorAll(".tool-card").forEach((card) => {
-  const arrow = card.querySelector(".card-arrow");
+toolCards.forEach((card) => {
+  const link = card.querySelector("a.tool-item");
   const nameEl = card.querySelector("h3");
   const name = nameEl ? nameEl.textContent : "";
-  const toolId = toolIdsByName[name];
-  const slug = toolId ? toolSlugById[toolId] : null;
-  if (!slug) return;
-  card.addEventListener("click", (event) => {
-    if (event.target.closest("button") || event.target.closest("a")) return;
+  if (!link) return;
+  link.addEventListener("click", () => {
     saveRecentTool(name);
     recordToolUsage(name);
-    window.location.href = `/${slug}/`;
   });
-  arrow.addEventListener("click", (event) => {
-    event.stopPropagation();
-    saveRecentTool(name);
-    recordToolUsage(name);
-    window.location.href = `/${slug}/`;
-  });
-});
-
-document.querySelector("#qrScanShortcut").addEventListener("click", () => {
-  saveRecentTool("QR Code Maker");
-  recordToolUsage("QR Code Maker");
-  window.location.href = "/qr-code-scanner/";
 });
 
 document.querySelector(".view-all").addEventListener("click", () => {
@@ -3846,34 +3889,44 @@ function validateBackupData(data) {
   for (const [key, value] of Object.entries(data)) {
     if (key === favoritesKey || key === recentKey) {
       const maximum = key === favoritesKey ? toolNames.size : 4;
+      const toolList = Array.isArray(value) ? value.map(canonicalToolName) : value;
       if (
-        !Array.isArray(value)
-        || value.length > maximum
-        || value.some((name) => typeof name !== "string" || !toolNames.has(name))
-        || new Set(value).size !== value.length
+        !Array.isArray(toolList)
+        || toolList.length > maximum
+        || toolList.some((name) => typeof name !== "string" || !toolNames.has(name))
+        || new Set(toolList).size !== toolList.length
       ) throw new Error("Backup favorites or recent tools are invalid.");
-      validated[key] = [...value];
+      validated[key] = [...toolList];
     } else if (key === "handy-theme") {
       if (value !== "light" && value !== "dark") throw new Error("Backup theme is invalid.");
       validated[key] = value;
     } else if (key === toolLayoutKey) {
+      if (!isBackupRecord(value) || !Array.isArray(value.order) || !Array.isArray(value.hidden)) {
+        throw new Error("Backup tool layout is invalid.");
+      }
+      const order = value.order.map(canonicalToolName);
+      const hidden = value.hidden.map(canonicalToolName);
       if (
-        !isBackupRecord(value)
-        || !Array.isArray(value.order)
-        || !Array.isArray(value.hidden)
-        || value.order.length > customizableToolNames.length
-        || value.hidden.length > customizableToolNames.length
-        || value.order.some((name) => !toolLayoutKeySet.has(name))
-        || value.hidden.some((name) => !toolLayoutKeySet.has(name))
-        || new Set(value.order).size !== value.order.length
-        || new Set(value.hidden).size !== value.hidden.length
+        order.length > customizableToolNames.length
+        || hidden.length > customizableToolNames.length
+        || order.some((name) => !toolLayoutKeySet.has(name))
+        || hidden.some((name) => !toolLayoutKeySet.has(name))
+        || new Set(order).size !== order.length
+        || new Set(hidden).size !== hidden.length
       ) throw new Error("Backup tool layout is invalid.");
-      validated[key] = { order: [...value.order], hidden: [...value.hidden] };
+      validated[key] = { order, hidden };
     } else if (key === toolUsageKey) {
       if (!isBackupRecord(value)) throw new Error("Backup tool usage is invalid.");
       const usage = {};
-      for (const [name, count] of Object.entries(value)) {
-        if (!toolLayoutKeySet.has(name) || !Number.isInteger(count) || count < 0 || count > 100000) {
+      for (const [storedName, count] of Object.entries(value)) {
+        const name = canonicalToolName(storedName);
+        if (
+          !toolLayoutKeySet.has(name)
+          || Object.hasOwn(usage, name)
+          || !Number.isInteger(count)
+          || count < 0
+          || count > 100000
+        ) {
           throw new Error("Backup tool usage is invalid.");
         }
         usage[name] = count;

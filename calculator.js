@@ -230,7 +230,7 @@ async function initializeCalculator() {
   function closeCalculator() {
     modal.hidden = true;
     document.body.style.overflow = "";
-    document.querySelector('[aria-label="Open Calculator"]').focus();
+    document.querySelector('[aria-label="Open Calculator"]')?.focus();
   }
 
   modal.querySelectorAll("[data-close-modal]").forEach((element) => {

@@ -219,7 +219,7 @@ async function initializeTimer() {
     if (mode === "stopwatch") stop();
     modal.hidden = true;
     document.body.style.overflow = "";
-    document.querySelector('[aria-label="Open Timer and Stopwatch"]').focus();
+    document.querySelector('[aria-label="Open Timer and Stopwatch"]')?.focus();
   }
   modal.querySelectorAll("[data-close-timer]").forEach((element) => element.addEventListener("click", close));
   document.addEventListener("keydown", (event) => {

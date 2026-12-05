@@ -28,9 +28,11 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
     }
     const pagePath = requestPath === "/" ? "/index.html" : requestPath;
     const requestedPath = path.extname(pagePath) ? pagePath : `${pagePath}.html`;
-    const filePath = requestPath !== "/" && requestPath.endsWith("/")
-      ? path.resolve(root, "dist", `.${requestPath}`, "index.html")
-      : path.resolve(root, `.${requestedPath}`);
+    const filePath = requestPath.startsWith("/fragments/")
+      ? path.resolve(root, "dist", `.${requestPath}`)
+      : requestPath !== "/" && requestPath.endsWith("/")
+        ? path.resolve(root, "dist", `.${requestPath}`, "index.html")
+        : path.resolve(root, `.${requestedPath}`);
     if (!filePath.startsWith(`${root}${path.sep}`)) {
       response.writeHead(403);
       response.end("Forbidden");
@@ -176,8 +178,7 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
         [],
         "No-store billing status must not exist in any offline cache."
       );
-      await page.evaluate(() => window.navigateHandyPage("tools"));
-      await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
+      await page.goto(new URL("?tool=calculator", baseUrl).href, { waitUntil: "networkidle" });
       await page.waitForSelector("#calculatorModal:not([hidden])");
       await page.keyboard.press("Escape");
 
@@ -235,8 +236,7 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
       }, nextCacheName);
       assert.strictEqual(failedOfflineState.buildId, "release-v2", JSON.stringify(failedOfflineState));
       assert.strictEqual(failedOfflineState.shellBuildId, "release-v2");
-      await page.evaluate(() => window.navigateHandyPage("tools"));
-      await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
+      await page.goto(new URL("?tool=calculator", baseUrl).href, { waitUntil: "domcontentloaded" });
       await page.waitForSelector("#calculatorModal:not([hidden])");
       await page.keyboard.press("Escape");
 
@@ -270,8 +270,7 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
       }, failedCacheName);
       assert.strictEqual(recoveredOfflineState.buildId, "release-v3");
       assert.strictEqual(recoveredOfflineState.shellBuildId, "release-v3");
-      await page.evaluate(() => window.navigateHandyPage("tools"));
-      await page.locator("#toolGrid").getByRole("button", { name: "Open Calculator" }).click();
+      await page.goto(new URL("?tool=calculator", baseUrl).href, { waitUntil: "domcontentloaded" });
       await page.waitForSelector("#calculatorModal:not([hidden])");
     } finally {
       await context.close();

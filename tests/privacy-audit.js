@@ -81,7 +81,8 @@ async function run() {
 
     await page.evaluate(() => window.navigateHandyPage("about"));
     assert(await page.locator("#privacyPanel").isVisible(), "Privacy controls should be reachable outside the hidden footer.");
-    assert.match(await page.locator("#privacyPanel").textContent(), /Handy does not currently run advertising scripts or ad tracking/);
+    assert.match(await page.locator("#privacyPanel").textContent(), /Adsterra/);
+    assert.match(await page.locator("#privacyPanel").textContent(), /cookies or similar technologies/);
     await page.locator(".privacy-panel summary").click();
     await page.waitForFunction(() => document.querySelector("#privacyPanel").open);
 
@@ -133,7 +134,7 @@ async function run() {
     assert(!Object.prototype.hasOwnProperty.call(backup.data, "handy-calculator-history"));
     assert(!Object.prototype.hasOwnProperty.call(backup.data, "handy-qr-settings"));
     assert(!Object.prototype.hasOwnProperty.call(backup.data, "handy-qr-scan-history"));
-    assert.deepStrictEqual(backup.data["handy-favorite-tools"], ["QR Code Maker"]);
+    assert.deepStrictEqual(backup.data["handy-favorite-tools"], ["QR Code Generator"]);
 
     console.log("Privacy audit passed: no third-party requests or cookies; sensitive local data is excluded from backups and cleared safely.");
   } finally {

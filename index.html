@@ -7,27 +7,28 @@
   <meta name="handy-version" content="1.0.0">
   <meta name="handy-build" content="development">
   <meta name="handy-production-url" content="https://handy-6on.pages.dev">
-  <meta name="description" content="Use free online tools for everyday tasks: calculator, unit converter, bill splitter, recipe scaler, timer, world clock, currency converter, QR codes, and travel planning. No account needed for core tools.">
+  <meta name="description" content="Free online tools for calculations, conversions, QR codes, and trip planning. Try our calculator, unit converter, bill splitter, timer, and more.">
   <meta name="robots" content="index,follow,max-image-preview:large">
   <meta name="keywords" content="calculator, unit converter, bill splitter, recipe scaler, cooking measurements, timer, stopwatch, world clock, currency exchange, QR code maker">
   <meta name="author" content="Handy">
   <meta property="og:site_name" content="UseHandy">
   <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="Free Online Tools for Everyday Tasks | UseHandy">
-  <meta property="og:description" content="Use free online tools for everyday tasks: calculator, unit converter, bill splitter, recipe scaler, timer, world clock, currency converter, QR codes, and travel planning. No account needed for core tools.">
+  <meta property="og:title" content="Free Online Tools: Calculator, Converter &amp; More | UseHandy">
+  <meta property="og:description" content="Free online tools for calculations, conversions, QR codes, and trip planning. Try our calculator, unit converter, bill splitter, timer, and more.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://usehandy.online/">
   <meta property="og:image" content="https://usehandy.online/social-preview.svg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Free Online Tools for Everyday Tasks | UseHandy">
-  <meta name="twitter:description" content="Free online tools for calculations, conversions, QR codes, time, travel planning, and everyday tasks. Core tools work without an account.">
+  <meta name="twitter:title" content="Free Online Tools: Calculator, Converter &amp; More | UseHandy">
+  <meta name="twitter:description" content="Free online tools for calculations, conversions, QR codes, and trip planning. Try our calculator, unit converter, bill splitter, timer, and more.">
   <meta name="twitter:image" content="https://usehandy.online/social-preview.svg">
-  <title>Free Online Tools for Everyday Tasks | UseHandy</title>
+  <title>Free Online Tools: Calculator, Converter &amp; More | UseHandy</title>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"UseHandy","alternateName":"Handy","url":"https://usehandy.online/","description":"Free online tools for everyday calculations, conversions, QR codes, time, and travel planning."},{"@type":"ItemList","name":"Free online tools","itemListOrder":"https://schema.org/ItemListOrderAscending","numberOfItems":11,"itemListElement":[{"@type":"ListItem","position":1,"name":"QR Code Generator","url":"https://usehandy.online/qr-code-generator/"},{"@type":"ListItem","position":2,"name":"QR Code Scanner","url":"https://usehandy.online/qr-code-scanner/"},{"@type":"ListItem","position":3,"name":"Calculator","url":"https://usehandy.online/calculator/"},{"@type":"ListItem","position":4,"name":"Unit Converter","url":"https://usehandy.online/unit-converter/"},{"@type":"ListItem","position":5,"name":"Bill Splitter","url":"https://usehandy.online/bill-splitter/"},{"@type":"ListItem","position":6,"name":"Recipe Scaler","url":"https://usehandy.online/recipe-scaler/"},{"@type":"ListItem","position":7,"name":"World Clock","url":"https://usehandy.online/world-clock/"},{"@type":"ListItem","position":8,"name":"Currency Converter","url":"https://usehandy.online/currency-converter/"},{"@type":"ListItem","position":9,"name":"Timer and Stopwatch","url":"https://usehandy.online/timer/"},{"@type":"ListItem","position":10,"name":"Password Generator","url":"https://usehandy.online/password-generator/"},{"@type":"ListItem","position":11,"name":"Color Converter","url":"https://usehandy.online/color-converter/"}]}]}</script>
   <link rel="canonical" href="https://usehandy.online/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
+  <script src="/ad-loader.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#mainContent">Skip to main content</a>
@@ -42,7 +43,7 @@
 
       <nav class="nav-links" aria-label="Primary navigation">
         <a class="active" href="/">Home</a>
-        <a href="/#tools">Tools</a>
+        <a href="/tools/">Tools</a>
         <a href="/travel-kit/">Travel Kit</a>
         <a href="/learn/">Learn</a>
         <a href="/about/">About</a>
@@ -66,7 +67,7 @@
     </div>
     <nav class="mobile-menu" id="mobileMenu" aria-label="Mobile navigation" hidden>
       <a class="active" href="/">Home</a>
-      <a href="/#tools">Tools</a>
+      <a href="/tools/">Tools</a>
       <a href="/travel-kit/">Travel Kit</a>
       <a href="#savedTools" data-handy-page-link="savedTools">Shortcuts</a>
       <a href="/learn/">Learn</a>
@@ -168,115 +169,102 @@
         <button type="button" class="tool-category-filter" data-tool-category="utilities" aria-pressed="false">Utilities</button>
       </div>
 
-      <div class="tool-grid" id="toolGrid">
-        <article class="tool-card" data-category="calculate" data-name="calculator percentages math">
-          <div class="tool-icon coral">
-            <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="3"/><path d="M8 7h8M8 11h2M14 11h2M8 15h2M14 15h2M8 18h2M14 18h2"/></svg>
-          </div>
+      <div class="tool-list" id="toolGrid">
+        <a href="/calculator/" class="tool-item" data-category="calculate" data-name="calculator percentages math">
+          <span class="tool-icon">📊</span>
           <div class="tool-body">
             <h3>Calculator</h3>
-            <p>Quick everyday calculations</p>
+            <p>Quick everyday calculations - add, subtract, multiply, divide, and calculate percentages.</p>
           </div>
-          <button class="card-arrow" type="button" aria-label="Open Calculator">→</button>
-        </article>
+          <span class="tool-link">Use Calculator</span>
+        </a>
 
-        <article class="tool-card" data-category="calculate" data-name="unit converter measurements length weight">
-          <div class="tool-icon blue">
-            <svg viewBox="0 0 24 24"><path d="M7 7h11l-3-3M17 17H6l3 3"/><path d="M18 7l-3 3M6 17l3-3"/></svg>
-          </div>
+        <a href="/unit-converter/" class="tool-item" data-category="calculate" data-name="unit converter measurements length weight">
+          <span class="tool-icon">📐</span>
           <div class="tool-body">
             <h3>Unit Converter</h3>
-            <p>Convert anything in seconds</p>
+            <p>Convert anything in seconds - length, weight, temperature, volume, and more.</p>
           </div>
-          <button class="card-arrow" type="button" aria-label="Open Unit Converter">→</button>
-        </article>
+          <span class="tool-link">Use Unit Converter</span>
+        </a>
 
-        <article class="tool-card" data-category="calculate" data-name="bill splitter split bill check restaurant dinner tip tax">
-          <div class="tool-icon mint">
-            <svg viewBox="0 0 24 24"><path d="M4 5.5h16v13H4z"/><path d="M8 9h8M8 12.5h3M8 16h8M15 12.5h1"/></svg>
-          </div>
+        <a href="/bill-splitter/" class="tool-item" data-category="calculate" data-name="bill splitter split bill check restaurant dinner tip tax">
+          <span class="tool-icon">💰</span>
           <div class="tool-body">
             <h3>Bill Splitter</h3>
-            <p>Split dinner fairly, with tax and tip</p>
+            <p>Split dinner fairly, with tax and tip calculations for groups.</p>
           </div>
-          <button class="card-arrow" type="button" aria-label="Open Bill Splitter">→</button>
-        </article>
+          <span class="tool-link">Use Bill Splitter</span>
+        </a>
 
-        <article class="tool-card" data-category="utilities" data-name="recipe scaler cooking ingredients servings portions food">
-          <div class="tool-icon lavender">
-            <svg viewBox="0 0 24 24"><path d="M5 4v7M8 4v7M5 8h3M6.5 11v9M15 4v16M15 4c3 2 4 5 0 8"/></svg>
-          </div>
+        <a href="/recipe-scaler/" class="tool-item" data-category="utilities" data-name="recipe scaler cooking ingredients servings portions food">
+          <span class="tool-icon">📝</span>
           <div class="tool-body">
             <h3>Recipe Scaler</h3>
-            <p>Adjust ingredient amounts for any serving size</p>
+            <p>Adjust ingredient amounts for any serving size.</p>
           </div>
-          <button class="card-arrow" type="button" aria-label="Open Recipe Scaler">→</button>
-        </article>
+          <span class="tool-link">Use Recipe Scaler</span>
+        </a>
 
-        <article class="tool-card" data-category="time" data-name="world clock timezone time countries">
-          <div class="tool-icon gold">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
-          </div>
+        <a href="/world-clock/" class="tool-item" data-category="time" data-name="world clock timezone time countries">
+          <span class="tool-icon">🌐</span>
           <div class="tool-body">
             <h3>World Clock</h3>
-            <p>Check time around the world</p>
+            <p>Check time around the world.</p>
           </div>
-          <button class="card-arrow" type="button" aria-label="Open World Clock">→</button>
-        </article>
+          <span class="tool-link">Use World Clock</span>
+        </a>
 
-        <article class="tool-card" data-category="time" data-name="currency exchange money converter rates">
-          <div class="tool-icon mint">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5c-.8-.8-2-1.2-3.3-1.2-1.8 0-3.2.8-3.2 2s1.2 1.8 3.3 2.2c2.1.5 3.3 1 3.3 2.3s-1.4 2.2-3.5 2.2c-1.4 0-2.8-.5-3.7-1.4M12 5.5v13"/></svg>
-          </div>
+        <a href="/currency-converter/" class="tool-item" data-category="time" data-name="currency exchange money converter rates">
+          <span class="tool-icon">💱</span>
           <div class="tool-body">
-            <h3>Currency Exchange</h3>
-            <p>Know what money is worth</p>
+            <h3>Currency Converter</h3>
+            <p>Know what money is worth.</p>
           </div>
-          <button class="card-arrow" type="button" aria-label="Open Currency Exchange">→</button>
-        </article>
+          <span class="tool-link">Use Currency Converter</span>
+        </a>
 
-        <article class="tool-card" data-category="time" data-name="timer stopwatch countdown alarm">
-          <div class="tool-icon lavender">
-            <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6M12 3v2"/></svg>
-          </div>
+        <a href="/timer/" class="tool-item" data-category="time" data-name="timer stopwatch countdown alarm">
+          <span class="tool-icon">⏱️</span>
           <div class="tool-body">
             <h3>Timer & Stopwatch</h3>
-            <p>Stay focused, right on time</p>
+            <p>Stay focused, right on time.</p>
           </div>
-          <button class="card-arrow" type="button" aria-label="Open Timer and Stopwatch">→</button>
-        </article>
+          <span class="tool-link">Use Timer</span>
+        </a>
 
-        <article class="tool-card" data-category="utilities" data-name="qr code generator scanner barcode">
-          <div class="tool-icon pink">
-            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 21h3M21 14v3"/></svg>
-          </div>
+        <a href="/qr-code-generator/" class="tool-item" data-category="utilities" data-name="qr code generator scanner barcode">
+          <span class="tool-icon">📱</span>
           <div class="tool-body">
-            <h3>QR Code Maker</h3>
-            <p>Create a code or scan one</p>
-            <button type="button" class="qr-scan-shortcut" id="qrScanShortcut">Scan QR code</button>
+            <h3>QR Code Generator</h3>
+            <p>Create a code or scan one.</p>
           </div>
-          <button class="card-arrow" type="button" aria-label="Open QR Code Maker">→</button>
-        </article>
-        <article class="tool-card" data-category="utilities" data-name="password generator">
-          <div class="tool-icon purple">
-            <svg viewBox="0 0 24 24"><path d="M12 2L2 7v10h3V7zm5.5 5.5l2.5 3.01L17 5l-1.5 2.01L14 9.5l1.5 1.5zm-8 5.5L9 12.5l2.5 3.01L14 8l-1.5 2.01L11 13.5z"/></svg>
+          <span class="tool-link">Use QR Generator</span>
+        </a>
+        <a href="/qr-code-scanner/" class="tool-item" data-category="utilities" data-name="qr code scanner">
+          <span class="tool-icon">🔍</span>
+          <div class="tool-body">
+            <h3>QR Code Scanner</h3>
+            <p>Scan QR codes online.</p>
           </div>
+          <span class="tool-link">Use QR Scanner</span>
+        </a>
+        <a href="/password-generator/" class="tool-item" data-category="utilities" data-name="password generator">
+          <span class="tool-icon">🔐</span>
           <div class="tool-body">
             <h3>Password Generator</h3>
-            <p>Create strong, random passwords</p>
+            <p>Create strong, random passwords.</p>
           </div>
-          <button class="card-arrow" type="button" aria-label="Open Password Generator">→</button>
-        </article>
-        <article class="tool-card" data-category="utilities" data-name="color converter">
-          <div class="tool-icon orange">
-            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zM4.98 8.74l.01.01L9 5.91l5.01 1.55L14.03 11H13v2h1v-2h-2.97l-.01.01L9 14.08l-5.01-1.55L4.98 9.34l.01-.01z"/></svg>
-          </div>
+          <span class="tool-link">Use Password Generator</span>
+        </a>
+        <a href="/color-converter/" class="tool-item" data-category="utilities" data-name="color converter">
+          <span class="tool-icon">🎨</span>
           <div class="tool-body">
             <h3>Color Converter</h3>
-            <p>Convert colors between formats</p>
+            <p>Convert colors between formats.</p>
           </div>
-          <button class="card-arrow" type="button" aria-label="Open Color Converter">→</button>
-        </article>
+          <span class="tool-link">Use Color Converter</span>
+        </a>
       </div>
       <nav class="tool-seo-directory" aria-label="Individual tool pages">
         <span>Explore tools:</span>
@@ -905,7 +893,7 @@
         <p>When you choose to send feedback, your rating, category, details, and app build are stored privately with your signed-in account.</p>
         <p>QR images and camera frames are processed on this device. Camera access starts only when you choose it and stops when the QR panel closes or the tab is hidden.</p>
         <p>Currency exchange requests the latest USD exchange rates from open.er-api.com. Handy caches app files and saved currency rates for offline use. QR and calculator work does not send its content to a server.</p>
-        <p>Handy does not currently run advertising scripts or ad tracking.</p>
+        <p>Handy displays a 320 by 50 banner ad on public pages. The ad is provided by Adsterra using a third-party script from bauval.org. The provider may receive your IP address, browser and device details, and the page URL, and may use cookies or similar technologies under its own privacy policy. Handy does not control data collected by the provider.</p>
         <button type="button" id="clearLocalData" class="privacy-clear-button">Clear Handy local data</button>
         <p class="privacy-status" id="privacyStatus" role="status" aria-live="polite"></p>
         <section class="feedback-panel" aria-labelledby="feedbackTitle">
@@ -1516,21 +1504,7 @@
     </div>
   </aside>
   <script src="script.js"></script>
-  <script src="itinerary-notes.js"></script>
   <script src="modal-accessibility.js"></script>
-    <div class="ad-banner-bottom" id="adsterra-banner">
-      <!-- Replace the comment below with your actual Adsterra ad code -->
-      
-    </div>
-  <script>
-  atOptions = {
-    'key' : '5328d0f437aa3959075485df90831b7d',
-    'format' : 'iframe',
-    'height' : 50,
-    'width' : 320,
-    'params' : {}
-  };
-</script>
-<script data-cfasync="false" src="https://bauval.org/22/5328d0f437aa3959075485df90831b7d"></script>
+  <aside class="ad-banner-bottom" id="adsterra-banner" aria-label="Advertisement"></aside>
 </body>
 </html>

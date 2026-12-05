@@ -14,9 +14,7 @@ async function initializeRecipeScaler() {
     document.head.append(stylesheet);
   });
 
-  const fragmentUrl = new URL("recipe-scaler.html", window.location.href);
-  fragmentUrl.searchParams.set("v", buildId);
-  const response = await fetch(fragmentUrl);
+  const response = await window.handyFetchToolFragment("recipe-scaler");
   if (!response.ok) throw new Error("Could not load the recipe scaler");
   document.querySelector("#recipeScalerMount").innerHTML = await response.text();
 

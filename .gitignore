@@ -1,1 +1,4 @@
 .wrangler
+node_modules
+build_output.txt
+test_output.txt

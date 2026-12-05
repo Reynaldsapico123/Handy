@@ -1,6 +1,7 @@
 const CACHE_NAME = "handy-v20";
 const APP_SHELL = [
   "/",
+  "/tools/",
   "/calculator",
   "/unit-converter",
   "/bill-splitter",
@@ -29,6 +30,7 @@ const APP_SHELL = [
   "/icons/handy-192.png",
   "/icons/handy-512.png",
   "/manifest.webmanifest",
+  "/ad-loader.js",
   "/favicon.svg",
   "/social-preview.svg"
 ];

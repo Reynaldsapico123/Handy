@@ -218,12 +218,17 @@ async function run() {
 
         for (const target of targets) {
           if (targetFilter && target.name !== targetFilter) continue;
-          await page.evaluate(
-            (pageId) => window.navigateHandyPage(pageId),
-            target.name === "guides" ? "learn" : "tools"
-          );
           if (target.premium) await page.evaluate(() => { window.isHandyPremium = () => true; });
-          await page.locator(target.trigger).click();
+          const query = target.name === "qr-scanner"
+            ? "Scan QR code"
+            : target.name === "qr-maker"
+              ? "QR Code Maker"
+              : target.name === "guides"
+                ? "Helpful guides"
+                : target.name.replaceAll("-", " ");
+          await page.keyboard.press("Control+k");
+          await page.fill("#commandPaletteInput", query);
+          await page.locator("#commandPaletteList [data-command-index]").first().click();
           const modal = page.locator(target.modal);
           await modal.waitFor({ state: "visible" });
           await waitForPanel(page, modal);
