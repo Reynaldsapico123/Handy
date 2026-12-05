@@ -14,8 +14,36 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  visual:
+    name: Audit visual regressions
+    runs-on: windows-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22.19.0
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Audit visual regressions
+        run: npm run audit:visual
+
   deploy:
     name: Test, build, and deploy
+    needs: visual
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -78,9 +106,6 @@ jobs:
 
       - name: Audit PWA install and update UX
         run: npm run audit:pwa
-
-      - name: Audit visual regressions
-        run: npm run audit:visual
 
       - name: Capture previous release
         run: npm run release:capture
