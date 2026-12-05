@@ -22,6 +22,8 @@ const sitemap = fs.readFileSync(path.join(root, "dist", "sitemap.xml"), "utf8");
 const sourceSitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
 const robots = fs.readFileSync(path.join(root, "dist", "robots.txt"), "utf8");
 const headers = fs.readFileSync(path.join(root, "_headers"), "utf8");
+const adDist = path.join(root, "ad-dist");
+const adDistHeaders = fs.readFileSync(path.join(adDist, "_headers"), "utf8");
 const globalCsp = headers.match(/^  Content-Security-Policy: ([^\r\n]+)$/m)?.[1];
 const buildId = html.match(/<meta name="handy-build" content="([a-f0-9]{12})">/)?.[1];
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
@@ -86,7 +88,7 @@ assert.match(html, /<a class="brand" href="\/"/);
 assert.match(headers, /script-src 'self' https:\/\/bauval\.org https:\/\/static\.cloudflareinsights\.com/);
 assert(globalCsp, "The site-wide Content Security Policy should be present.");
 assert.doesNotMatch(globalCsp, /script-src[^;]*'unsafe-(?:inline|eval)'/);
-assert.match(headers, /frame-src 'self' https:\/\/bauval\.org/);
+assert.match(headers, /frame-src 'self' https:\/\/bauval\.org https:\/\/handy-ads\.pages\.dev/);
 assert.match(headers, /connect-src[^;]*https:\/\/bauval\.org/);
 for (const page of toolPages) {
   const pageHtml = fs.readFileSync(path.join(root, "dist", page.slug, "index.html"), "utf8");
@@ -110,23 +112,34 @@ for (const page of toolPages) {
 }
 const adLoader = fs.readFileSync(path.join(root, "ad-loader.js"), "utf8");
 const adFrame = fs.readFileSync(path.join(root, "dist", "ad-frame", "index.html"), "utf8");
+const adDeploymentFrame = fs.readFileSync(path.join(adDist, "ad-frame", "index.html"), "utf8");
+const adDeploymentLoader = fs.readFileSync(path.join(adDist, "ad-loader.js"), "utf8");
 const adLoaderVersion = crypto.createHash("sha256")
   .update(fs.readFileSync(path.join(root, "dist", "ad-loader.js")))
   .digest("hex")
   .slice(0, 12);
 assert.match(adLoader, /usehandy\.online/);
+assert.match(adLoader, /handy-ads\.pages\.dev/);
 assert.match(adLoader, /https:\/\/bauval\.org\/22\/5328d0f437aa3959075485df90831b7d/);
 assert.match(adLoader, /sandbox/);
 assert.match(adFrame, /<aside id="adsterra-banner" aria-label="Advertisement"><\/aside>/);
 assert(adFrame.includes(`<script src="/ad-loader.js?v=${adLoaderVersion}" defer></script>`));
 assert(!fs.existsSync(path.join(root, "dist", "ad-frame.html")));
+assert.deepEqual(fs.readdirSync(adDist).sort(), ["_headers", "ad-frame", "ad-loader.js"]);
+assert.deepEqual(fs.readdirSync(path.join(adDist, "ad-frame")), ["index.html"]);
+assert.equal(adDeploymentFrame, adFrame);
+assert.equal(adDeploymentLoader, fs.readFileSync(path.join(root, "dist", "ad-loader.js"), "utf8"));
+assert.match(adDistHeaders, /^\/\*\r?\n/);
+assert.match(adDistHeaders, /frame-ancestors 'self' https:\/\/usehandy\.online https:\/\/www\.usehandy\.online/);
+assert.match(adDistHeaders, /script-src 'self' 'unsafe-inline' 'unsafe-eval' https:\/\/bauval\.org/);
 assert.match(
   headers,
-  /\/ad-frame\/\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy:[^\r\n]*script-src 'self' 'unsafe-inline' 'unsafe-eval' https:\/\/bauval\.org https:\/\/static\.cloudflareinsights\.com/
+  /\/ad-frame\/\r?\n\s+! X-Frame-Options\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy:[^\r\n]*frame-ancestors 'self' https:\/\/usehandy\.online https:\/\/www\.usehandy\.online; script-src 'self' 'unsafe-inline' 'unsafe-eval' https:\/\/bauval\.org https:\/\/static\.cloudflareinsights\.com/
 );
-const adFrameCsp = headers.match(/\/ad-frame\/\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy: ([^\r\n]+)/)?.[1];
+const adFrameCsp = headers.match(/\/ad-frame\/\r?\n\s+! X-Frame-Options\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy: ([^\r\n]+)/)?.[1];
 assert(adFrameCsp, "The isolated ad frame should have its own CSP.");
 assert.match(adFrameCsp, /connect-src[^;]*https:\/\/static\.cloudflareinsights\.com/);
+assert.match(adFrameCsp, /connect-src 'self'/);
 assert.doesNotMatch(
   globalCsp,
   /script-src[^;]*'unsafe-inline'/,
@@ -141,7 +154,8 @@ assert(serviceWorker.includes('"/ad-loader.js"'), "The ad loader should be avail
 for (const { hostname, pathname, expectedFrames, expectedScripts } of [
   { hostname: "usehandy.online", pathname: "/", expectedFrames: 1, expectedScripts: 0 },
   { hostname: "www.usehandy.online", pathname: "/calculator/", expectedFrames: 1, expectedScripts: 0 },
-  { hostname: "usehandy.online", pathname: "/ad-frame/", expectedFrames: 0, expectedScripts: 1 },
+  { hostname: "handy-ads.pages.dev", pathname: "/ad-frame/", expectedFrames: 0, expectedScripts: 1 },
+  { hostname: "handy-ads.pages.dev", pathname: "/", expectedFrames: 0, expectedScripts: 0 },
   { hostname: "preview.pages.dev", pathname: "/", expectedFrames: 0, expectedScripts: 0 }
 ]) {
   const frames = [];
@@ -168,13 +182,13 @@ for (const { hostname, pathname, expectedFrames, expectedScripts } of [
   assert.equal(frames.length, expectedFrames, `The ad frame should be isolated on ${hostname}${pathname}.`);
   assert.equal(scripts.length, expectedScripts, `Adsterra should only load inside its isolated frame on ${hostname}${pathname}.`);
   if (expectedFrames) {
-    assert.equal(frames[0].src, "/ad-frame/");
+    assert.equal(frames[0].src, "https://handy-ads.pages.dev/ad-frame/");
     assert.equal(frames[0].width, "320");
     assert.equal(frames[0].height, "50");
     assert.equal(frames[0].attributes.frameborder, "0");
     assert.equal(
       frames[0].attributes.sandbox,
-      "allow-scripts allow-popups allow-popups-to-escape-sandbox"
+      "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
     );
   }
   if (expectedScripts) {

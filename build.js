@@ -5,6 +5,7 @@ const path = require("path");
 
 const root = __dirname;
 const dist = path.join(root, "dist");
+const adDist = path.join(root, "ad-dist");
 const toolPages = require("./tool-pages");
 const toolPageCssVersion = crypto.createHash("sha256")
   .update(fs.readFileSync(path.join(root, "tool-pages.css")))
@@ -183,6 +184,7 @@ const excluded = new Set([
   ".git",
   ".tsupgrader",
   "dist",
+  "ad-dist",
   "functions",
   "test-results",
   "tests",
@@ -249,6 +251,23 @@ if (versionedAdFrameHtml === adFrameHtml) {
   throw new Error("Could not version the isolated ad-frame loader.");
 }
 fs.writeFileSync(adFrameIndexPath, versionedAdFrameHtml);
+
+fs.rmSync(adDist, { recursive: true, force: true });
+fs.mkdirSync(path.join(adDist, "ad-frame"), { recursive: true });
+fs.copyFileSync(adFrameIndexPath, path.join(adDist, "ad-frame", "index.html"));
+fs.copyFileSync(path.join(dist, "ad-loader.js"), path.join(adDist, "ad-loader.js"));
+const headerLines = fs.readFileSync(path.join(root, "_headers"), "utf8").split(/\r?\n/);
+const adFrameHeaderIndex = headerLines.indexOf("/ad-frame/");
+if (adFrameHeaderIndex === -1) {
+  throw new Error("Could not find the isolated ad-frame headers.");
+}
+const adFrameHeaderLines = [headerLines[adFrameHeaderIndex]];
+for (const line of headerLines.slice(adFrameHeaderIndex + 1)) {
+  if (!line.trim() || !/^\s/.test(line)) break;
+  adFrameHeaderLines.push(line);
+}
+adFrameHeaderLines[0] = "/*";
+fs.writeFileSync(path.join(adDist, "_headers"), `${adFrameHeaderLines.join("\n")}\n`);
 
 const toolsIndexPath = path.join(dist, "tools", "index.html");
 const toolsStylesheetPath = path.join(dist, "styles.css");

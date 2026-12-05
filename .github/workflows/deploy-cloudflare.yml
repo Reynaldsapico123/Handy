@@ -149,6 +149,14 @@ jobs:
           HANDY_DEPLOYMENT_URL: ${{ steps.preview.outputs.preview_url }}
         run: npm run smoke:browsers
 
+      - name: Deploy isolated advertisement to Cloudflare Pages
+        run: npx wrangler pages deploy ad-dist --project-name=handy-ads --branch=main
+
+      - name: Verify isolated advertisement origin
+        env:
+          HANDY_AD_DEPLOYMENT_URL: https://handy-ads.pages.dev
+        run: npm run smoke:ad-origin
+
       - name: Promote preview to primary
         id: promote
         run: npx wrangler pages deploy dist --project-name=handy --branch=main

@@ -19,6 +19,7 @@
     "alert:operational": "node tests/operational-alert.js",
     "smoke": "npm test && npm run build",
     "smoke:cloudflare": "node tests/deployed-smoke.js",
+    "smoke:ad-origin": "node tests/ad-origin-smoke.js",
     "smoke:browsers": "node tests/browser-compatibility.js",
     "health:production": "node tests/production-health.js",
     "monitor:deployment": "node tests/deployment-monitor.js",
