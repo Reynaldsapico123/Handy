@@ -35,6 +35,10 @@ const homepageDescription = html.match(/<meta name="description" content="([^"]+
 assert(homepageDescription && homepageDescription.length <= 160, "Homepage description should fit a typical search snippet.");
 assert.match(html, /<meta property="og:image" content="https:\/\/usehandy\.online\/social-preview\.svg">/);
 assert.match(html, /<meta name="twitter:image" content="https:\/\/usehandy\.online\/social-preview\.svg">/);
+assert.match(html, /<meta name="handy-turnstile-site-key" content="0x4AAAAAAGg4ZDPXlljD-2qd">/);
+assert.match(headers, /script-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+assert.match(headers, /connect-src [^;]*https:\/\/challenges\.cloudflare\.com/);
+assert.match(headers, /frame-src [^;]*https:\/\/challenges\.cloudflare\.com/);
 const websiteStructuredData = html.match(/<script type="application\/ld\+json">([^<]+)<\/script>/)?.[1];
 assert(websiteStructuredData, "The homepage should include website structured data.");
 const websiteGraph = JSON.parse(websiteStructuredData)["@graph"];

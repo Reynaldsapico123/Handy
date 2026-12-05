@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#f7f8fc">
+  <meta name="handy-turnstile-site-key" content="0x4AAAAAAGg4ZDPXlljD-2qd">
   <meta name="handy-version" content="1.0.0">
   <meta name="handy-build" content="development">
   <meta name="handy-production-url" content="https://handy-6on.pages.dev">
@@ -1077,12 +1078,15 @@
           </label>
           <label class="account-field" id="accountPasswordField" for="accountPassword">
             Password
-            <input id="accountPassword" type="password" name="password" autocomplete="new-password" minlength="8">
+            <input id="accountPassword" type="password" name="password" autocomplete="new-password" minlength="12" aria-describedby="accountPasswordHint">
+            <small class="account-field-hint" id="accountPasswordHint">Use at least 12 characters. Longer passphrases are okay; avoid reusing passwords.</small>
           </label>
           <label class="account-field" id="accountConfirmPasswordField" for="accountConfirmPassword">
             Confirm password
-            <input id="accountConfirmPassword" type="password" name="confirmPassword" autocomplete="new-password" minlength="8">
+            <input id="accountConfirmPassword" type="password" name="confirmPassword" autocomplete="new-password" minlength="12">
           </label>
+          <div class="account-captcha" id="accountCaptcha" aria-label="Security check" hidden></div>
+          <p class="account-status" id="accountCaptchaStatus" role="status" aria-live="polite" aria-atomic="true" hidden></p>
           <button class="account-primary" id="accountSubmit" type="submit">Create account</button>
         </form>
         <div class="account-secondary-actions">
@@ -1098,11 +1102,12 @@
         <form id="accountRecoveryForm">
           <label class="account-field" for="accountNewPassword">
             New password
-            <input id="accountNewPassword" type="password" autocomplete="new-password" minlength="8" required>
+            <input id="accountNewPassword" type="password" autocomplete="new-password" minlength="12" aria-describedby="accountRecoveryPasswordHint" required>
+            <small class="account-field-hint" id="accountRecoveryPasswordHint">Use at least 12 characters. Longer passphrases are okay; avoid reusing passwords.</small>
           </label>
           <label class="account-field" for="accountNewPasswordConfirm">
             Confirm new password
-            <input id="accountNewPasswordConfirm" type="password" autocomplete="new-password" minlength="8" required>
+            <input id="accountNewPasswordConfirm" type="password" autocomplete="new-password" minlength="12" required>
           </label>
           <button class="account-primary" id="accountRecoverySubmit" type="submit">Save new password</button>
         </form>

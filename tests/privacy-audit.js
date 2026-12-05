@@ -30,10 +30,16 @@ const server = http.createServer((request, response) => {
       response.end("Not found");
       return;
     }
+    const responseData = filePath === path.join(root, "index.html")
+      ? data.toString("utf8").replace(
+        /(<meta name="handy-turnstile-site-key" content=")[^"]*(")/,
+        "$1$2"
+      )
+      : data;
     response.writeHead(200, {
       "Content-Type": mimeTypes[path.extname(filePath)] || "application/octet-stream"
     });
-    response.end(data);
+    response.end(responseData);
   });
 });
 

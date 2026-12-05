@@ -2,6 +2,7 @@
   const button = document.querySelector("#accountButton");
   const url = "https://llpdsgvnhggzydbhvjjm.supabase.co";
   const key = "sb_publishable_MmpJJ0M037LeB_Sz0frm2Q_GBdeSDsS";
+  const minimumPasswordLength = 12;
   let client = null;
   let user = null;
   let premium = false;
@@ -32,6 +33,10 @@
   const handyCloudSyncPendingKey = "handy-cloud-sync-pending";
   let accountMode = "sign-up";
   let isBusy = false;
+  let turnstileLoadPromise = null;
+  let turnstileWidgetId = null;
+  let turnstileToken = "";
+  let turnstileUnavailable = false;
   let manualSyncInProgress = false;
   let passwordRecoveryPending =
     new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery";
@@ -45,6 +50,7 @@
   const accountTabButtons = [...document.querySelectorAll(".account-tab[data-account-tab]")];
   const accountAuthForm = document.querySelector("#accountAuthForm");
   const accountRecoveryForm = document.querySelector("#accountRecoveryForm");
+  const accountCaptcha = document.querySelector("#accountCaptcha");
   const accountEmail = document.querySelector("#accountEmail");
   const accountPassword = document.querySelector("#accountPassword");
   const accountConfirmPassword = document.querySelector("#accountConfirmPassword");
@@ -56,6 +62,8 @@
   const accountMagicLink = document.querySelector("#accountMagicLink");
   const accountBackToSignIn = document.querySelector("#accountBackToSignIn");
   const accountAuthStatus = document.querySelector("#accountAuthStatus");
+  const accountCaptchaStatus = document.querySelector("#accountCaptchaStatus");
+  const accountPasswordHint = document.querySelector("#accountPasswordHint");
   const accountMfaChallengeView = document.querySelector("#accountMfaChallengeView");
   const accountMfaChallengeForm = document.querySelector("#accountMfaChallengeForm");
   const accountMfaChallengeFactor = document.querySelector("#accountMfaChallengeFactor");
@@ -200,6 +208,12 @@
     element.textContent = message;
     if (isError) element.dataset.state = "error";
     else delete element.dataset.state;
+  }
+
+  function setCaptchaStatus(message, isError = false) {
+    if (!accountCaptchaStatus) return;
+    accountCaptchaStatus.hidden = !message;
+    setStatus(accountCaptchaStatus, message, isError);
   }
 
   function setTravelKitCloudStatus(message, isError = false) {
@@ -362,8 +376,11 @@
     accountPassword.required = !resetting;
     accountConfirmPassword.required = signingUp;
     accountPassword.autocomplete = signingUp ? "new-password" : "current-password";
-    if (signingUp) accountPassword.minLength = 8;
+    if (signingUp) accountPassword.minLength = minimumPasswordLength;
     else accountPassword.removeAttribute("minlength");
+    if (accountPasswordHint) accountPasswordHint.hidden = !signingUp;
+    if (signingUp) accountPassword.setAttribute("aria-describedby", "accountPasswordHint");
+    else accountPassword.removeAttribute("aria-describedby");
     accountSubmit.textContent = signingUp
       ? "Create account"
       : resetting
@@ -377,6 +394,100 @@
     accountPassword.value = "";
     accountConfirmPassword.value = "";
     setStatus(accountAuthStatus, "");
+    setCaptchaStatus("");
+    resetTurnstile();
+    if (!accountModal.hidden && !accountAuthView.hidden) void setupTurnstile();
+  }
+
+  function getTurnstileSiteKey() {
+    return document.querySelector('meta[name="handy-turnstile-site-key"]')?.content.trim() || "";
+  }
+
+  async function loadTurnstile() {
+    if (window.turnstile?.render && window.turnstile?.reset) return window.turnstile;
+    if (!turnstileLoadPromise) {
+      turnstileLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => {
+          if (window.turnstile?.render && window.turnstile?.reset) {
+            resolve(window.turnstile);
+          } else {
+            reject(new Error("Cloudflare Turnstile did not initialize."));
+          }
+        };
+        script.onerror = () => reject(new Error("Could not load Cloudflare Turnstile."));
+        document.head.append(script);
+      }).catch((error) => {
+        turnstileLoadPromise = null;
+        throw error;
+      });
+    }
+    return turnstileLoadPromise;
+  }
+
+  async function setupTurnstile() {
+    const siteKey = getTurnstileSiteKey();
+    if (!siteKey) {
+      if (accountCaptcha) accountCaptcha.hidden = true;
+      return;
+    }
+    if (!accountCaptcha) throw new Error("The account security-check container is missing.");
+    accountCaptcha.hidden = false;
+    if (turnstileWidgetId !== null) return;
+
+    try {
+      const turnstile = await loadTurnstile();
+      if (accountModal.hidden || accountAuthView.hidden || !getTurnstileSiteKey()) return;
+      turnstileWidgetId = turnstile.render(accountCaptcha, {
+        sitekey: siteKey,
+        theme: "auto",
+        callback(token) {
+          turnstileToken = token;
+          turnstileUnavailable = false;
+          setCaptchaStatus("");
+        },
+        "expired-callback"() {
+          turnstileToken = "";
+          setCaptchaStatus("The security check expired. Complete it again to continue.", true);
+        },
+        "error-callback"() {
+          turnstileToken = "";
+          turnstileUnavailable = true;
+          setCaptchaStatus("The security check is unavailable. Check your connection and try again.", true);
+        }
+      });
+      if (turnstileWidgetId === undefined || turnstileWidgetId === null) {
+        throw new Error("Cloudflare Turnstile could not render the security check.");
+      }
+      turnstileUnavailable = false;
+    } catch (error) {
+      turnstileUnavailable = true;
+      console.error("Could not set up Cloudflare Turnstile.", error);
+      setCaptchaStatus("The security check could not load. Check your connection and try again.", true);
+    }
+  }
+
+  function resetTurnstile() {
+    turnstileToken = "";
+    if (turnstileWidgetId !== null) window.turnstile?.reset(turnstileWidgetId);
+  }
+
+  function getAuthCaptchaOptions() {
+    if (!getTurnstileSiteKey()) return {};
+    if (!turnstileToken) {
+      setCaptchaStatus(
+        turnstileUnavailable
+          ? "The security check is unavailable. Reload the page and try again."
+          : "Complete the security check before continuing.",
+        true
+      );
+      void setupTurnstile();
+      return null;
+    }
+    return { captchaToken: turnstileToken };
   }
 
   function showAccountView(view) {
@@ -4156,13 +4267,16 @@
       return;
     }
 
+    const captchaOptions = getAuthCaptchaOptions();
+    if (!captchaOptions) return;
     setBusy(true);
     setStatus(accountAuthStatus, "");
     try {
       await loadClient();
       if (accountMode === "reset") {
         const { error } = await client.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin
+          redirectTo: window.location.origin,
+          ...captchaOptions
         });
         if (error) throw error;
         setStatus(
@@ -4176,7 +4290,7 @@
         const { data, error } = await client.auth.signUp({
           email,
           password,
-          options: { emailRedirectTo: window.location.origin }
+          options: { emailRedirectTo: window.location.origin, ...captchaOptions }
         });
         if (error) throw error;
         if (data.session?.user) {
@@ -4193,7 +4307,11 @@
         return;
       }
 
-      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      const { data, error } = await client.auth.signInWithPassword({
+        email,
+        password,
+        options: captchaOptions
+      });
       if (error) {
         const message = /invalid login credentials/i.test(error.message)
           ? "Email or password is incorrect. If you previously used an email link, choose Forgot password to set a password first."
@@ -4214,19 +4332,22 @@
         : getEmailDeliveryErrorMessage(error);
       setStatus(accountAuthStatus, message || "Account request failed.", true);
     } finally {
+      resetTurnstile();
       setBusy(false);
     }
   }
 
   async function sendMagicLink() {
     if (isBusy || !accountEmail.reportValidity()) return;
+    const captchaOptions = getAuthCaptchaOptions();
+    if (!captchaOptions) return;
     setBusy(true);
     setStatus(accountAuthStatus, "");
     try {
       await loadClient();
       const { error } = await client.auth.signInWithOtp({
         email: accountEmail.value.trim(),
-        options: { emailRedirectTo: window.location.origin }
+        options: { emailRedirectTo: window.location.origin, ...captchaOptions }
       });
       if (error) throw error;
       setStatus(accountAuthStatus, "Sign-in link sent. Check your inbox and spam folder.");
@@ -4234,6 +4355,7 @@
       console.error("Could not send Handy sign-in link.", error);
       setStatus(accountAuthStatus, getEmailDeliveryErrorMessage(error), true);
     } finally {
+      resetTurnstile();
       setBusy(false);
     }
   }
@@ -4241,6 +4363,15 @@
   async function handlePasswordRecovery(event) {
     event.preventDefault();
     if (isBusy || !accountRecoveryForm.reportValidity()) return;
+    if (accountRecoveryPassword.value.length < minimumPasswordLength) {
+      setStatus(
+        accountRecoveryStatus,
+        `Use a password with at least ${minimumPasswordLength} characters.`,
+        true
+      );
+      accountRecoveryPassword.focus();
+      return;
+    }
     if (accountRecoveryPassword.value !== accountRecoveryPasswordConfirm.value) {
       setStatus(accountRecoveryStatus, "The passwords do not match.", true);
       accountRecoveryPasswordConfirm.focus();

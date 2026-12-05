@@ -36,8 +36,14 @@ const server = http.createServer((request, response) => {
       response.end("Not found");
       return;
     }
+    const responseData = filePath === path.join(root, "index.html")
+      ? data.toString("utf8").replace(
+        /(<meta name="handy-turnstile-site-key" content=")[^"]*(")/,
+        "$1$2"
+      )
+      : data;
     response.writeHead(200, { "Content-Type": mimeTypes[path.extname(filePath)] || "application/octet-stream" });
-    response.end(data);
+    response.end(responseData);
   });
 });
 
@@ -2933,14 +2939,16 @@ async function run() {
               window.__handyAccountAuthStateChange = callback;
               return { data: { subscription: { unsubscribe() {} } } };
             },
-            signUp: async ({ email, password }) => {
+            signUp: async ({ email, password, options }) => {
               window.__handyAccountSignUpCalls += 1;
+              window.__handyAccountSignUpOptions = options;
               const user = { id: "test-user", email };
               window.__handyAccountSession = { user };
               return { data: { user, session: window.__handyAccountSession }, error: null };
             },
-            signInWithPassword: async ({ email, password }) => {
+            signInWithPassword: async ({ email, options }) => {
               window.__handyAccountPasswordSignInCalls += 1;
+              window.__handyAccountPasswordSignInOptions = options;
               const user = { id: "test-user", email };
               window.__handyAccountSession = { user };
               return { data: { user, session: window.__handyAccountSession }, error: null };
@@ -2997,9 +3005,10 @@ async function run() {
                 return { error: null };
               }
             },
-            signInWithOtp: async ({ email }) => {
+            signInWithOtp: async ({ email, options }) => {
               window.__handyAccountMagicLinkCalls += 1;
               window.__handyAccountMagicLinkEmail = email;
+              window.__handyAccountMagicLinkOptions = options;
               return { error: window.__handyAccountEmailError };
             },
             resetPasswordForEmail: async (email, options) => {
@@ -3218,19 +3227,48 @@ async function run() {
         })
       };
     });
+    await page.evaluate(() => {
+      document.querySelector('meta[name="handy-turnstile-site-key"]').content = "test-site-key";
+      window.__handyTurnstileAutoResponse = false;
+      window.__handyTurnstileOptions = null;
+      window.turnstile = {
+        render: (_container, options) => {
+          window.__handyTurnstileOptions = options;
+          return "test-widget";
+        },
+        reset: () => {
+          if (window.__handyTurnstileAutoResponse) {
+            window.__handyTurnstileOptions?.callback("test-turnstile-token");
+          }
+        }
+      };
+    });
     await page.locator("#accountButton").click();
     await page.waitForSelector("#accountModal:not([hidden])");
+    await page.waitForFunction(() => window.__handyTurnstileOptions);
     assert(await page.locator("#accountAuthView").isVisible());
     assert.strictEqual(await page.locator("#accountTitle").textContent(), "Create your account");
     assert.strictEqual(await page.locator("#accountSubmit").textContent(), "Create account");
     assert(await page.locator("#accountConfirmPasswordField").isVisible());
+    assert.strictEqual(await page.locator("#accountPassword").getAttribute("minlength"), "12");
     await page.fill("#accountEmail", "test@example.com");
+    await page.fill("#accountPassword", "short-pass");
+    await page.fill("#accountConfirmPassword", "short-pass");
+    await page.click("#accountSubmit");
+    assert.strictEqual(await page.evaluate(() => window.__handyAccountSignUpCalls), 0);
     await page.fill("#accountPassword", "correct-horse-123");
     await page.fill("#accountConfirmPassword", "different-password");
     await page.click("#accountSubmit");
     assert.strictEqual(await page.locator("#accountAuthStatus").textContent(), "The passwords do not match.");
     assert.strictEqual(await page.evaluate(() => window.__handyAccountSignUpCalls), 0);
     await page.fill("#accountConfirmPassword", "correct-horse-123");
+    await page.click("#accountSubmit");
+    assert.strictEqual(await page.evaluate(() => window.__handyAccountSignUpCalls), 0);
+    assert.match(await page.locator("#accountCaptchaStatus").textContent(), /Complete the security check/);
+    await page.evaluate(() => {
+      window.__handyTurnstileAutoResponse = true;
+      window.__handyTurnstileOptions.callback("test-turnstile-token");
+    });
     page.once("dialog", async (dialog) => {
       assert.match(dialog.message(), /Import 2 saved trips from this device into this account/);
       await dialog.accept();
@@ -3238,6 +3276,10 @@ async function run() {
     await page.click("#accountSubmit");
     await page.waitForSelector("#accountSignedInView:not([hidden])");
     assert.strictEqual(await page.evaluate(() => window.__handyAccountSignUpCalls), 1);
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyAccountSignUpOptions.captchaToken),
+      "test-turnstile-token"
+    );
     await page.waitForFunction(() => window.__handyAccountTestUpserts === 1);
     assert.strictEqual(await page.evaluate(() => window.__handyCloudReadAttempts), 2);
     assert.strictEqual(await page.locator("#accountSignedInEmail").textContent(), "Signed in as test@example.com");
@@ -3810,6 +3852,10 @@ async function run() {
     await page.waitForFunction(() => window.__handyAccountTestUpserts === 7);
     await page.evaluate(() => { window.__handyRevisionColumnAvailable = true; });
     assert.strictEqual(await page.evaluate(() => window.__handyAccountPasswordSignInCalls), 1);
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyAccountPasswordSignInOptions.captchaToken),
+      "test-turnstile-token"
+    );
     assert.doesNotMatch(await page.locator("#accountLastSynced").textContent(), /Not yet/);
     await page.click("#accountSignOut");
     await page.waitForFunction(() =>
@@ -3826,6 +3872,10 @@ async function run() {
     assert.strictEqual(
       await page.evaluate(() => window.__handyAccountResetCalls[0].options.redirectTo),
       "http://127.0.0.1:4174"
+    );
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyAccountResetCalls[0].options.captchaToken),
+      "test-turnstile-token"
     );
     await page.click("#accountBackToSignIn");
     await page.evaluate(() => {
@@ -3848,12 +3898,17 @@ async function run() {
       document.querySelector("#accountAuthStatus").textContent.includes("Sign-in link sent")
     );
     assert.match(await page.locator("#accountAuthStatus").textContent(), /Sign-in link sent/);
+    assert.strictEqual(
+      await page.evaluate(() => window.__handyAccountMagicLinkOptions.captchaToken),
+      "test-turnstile-token"
+    );
     await page.evaluate(() => {
       const session = { user: { id: "test-user", email: "test@example.com" } };
       window.__handyAccountSession = session;
       window.__handyAccountAuthStateChange("PASSWORD_RECOVERY", session);
     });
     assert(await page.locator("#accountRecoveryView").isVisible());
+    assert.strictEqual(await page.locator("#accountNewPassword").getAttribute("minlength"), "12");
     await page.fill("#accountNewPassword", "new-password-123");
     await page.fill("#accountNewPasswordConfirm", "new-password-123");
     await page.click("#accountRecoverySubmit");
