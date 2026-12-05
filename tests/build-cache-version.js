@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -104,16 +105,21 @@ for (const page of toolPages) {
   assert(structuredData, `Generated page ${page.slug} should include structured data.`);
   assert.equal(JSON.parse(structuredData)["@graph"][0].url, canonical);
   assert(pageHtml.includes('<aside class="ad-banner-bottom" id="adsterra-banner" aria-label="Advertisement">'));
-  assert(pageHtml.includes('<script src="/ad-loader.js" defer></script>'));
+  assert(pageHtml.includes('<script src="/ad-loader.js?v='));
   assert.doesNotMatch(pageHtml, /<script>\s*atOptions\s*=/);
 }
 const adLoader = fs.readFileSync(path.join(root, "ad-loader.js"), "utf8");
 const adFrame = fs.readFileSync(path.join(root, "dist", "ad-frame", "index.html"), "utf8");
+const adLoaderVersion = crypto.createHash("sha256")
+  .update(fs.readFileSync(path.join(root, "dist", "ad-loader.js")))
+  .digest("hex")
+  .slice(0, 12);
 assert.match(adLoader, /usehandy\.online/);
 assert.match(adLoader, /https:\/\/bauval\.org\/22\/5328d0f437aa3959075485df90831b7d/);
 assert.match(adLoader, /sandbox/);
 assert.match(adFrame, /<aside id="adsterra-banner" aria-label="Advertisement"><\/aside>/);
-assert.match(adFrame, /<script src="\/ad-loader\.js" defer><\/script>/);
+assert(adFrame.includes(`<script src="/ad-loader.js?v=${adLoaderVersion}" defer></script>`));
+assert(!fs.existsSync(path.join(root, "dist", "ad-frame.html")));
 assert.match(headers, /\/ad-frame\/\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy:[^\r\n]*script-src 'self' 'unsafe-inline' https:\/\/bauval\.org/);
 assert.doesNotMatch(
   globalCsp,

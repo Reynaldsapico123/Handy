@@ -14,6 +14,10 @@ const toolPageRuntimeVersion = crypto.createHash("sha256")
   .update(fs.readFileSync(path.join(root, "tool-page-runtime.js")))
   .digest("hex")
   .slice(0, 12);
+const adLoaderVersion = crypto.createHash("sha256")
+  .update(fs.readFileSync(path.join(root, "ad-loader.js")))
+  .digest("hex")
+  .slice(0, 12);
 
 function listFiles(directory) {
   return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -113,7 +117,7 @@ function renderToolPage(page) {
   <link rel="canonical" href="${canonical}">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/tool-pages.css?v=${toolPageCssVersion}">
-  <script src="/ad-loader.js" defer></script>
+  <script src="/ad-loader.js?v=${adLoaderVersion}" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -234,6 +238,17 @@ for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     fs.copyFileSync(source, destination);
   }
 }
+
+const adFrameIndexPath = path.join(dist, "ad-frame", "index.html");
+const adFrameHtml = fs.readFileSync(adFrameIndexPath, "utf8");
+const versionedAdFrameHtml = adFrameHtml.replace(
+  'src="/ad-loader.js"',
+  `src="/ad-loader.js?v=${adLoaderVersion}"`
+);
+if (versionedAdFrameHtml === adFrameHtml) {
+  throw new Error("Could not version the isolated ad-frame loader.");
+}
+fs.writeFileSync(adFrameIndexPath, versionedAdFrameHtml);
 
 const toolsIndexPath = path.join(dist, "tools", "index.html");
 const toolsStylesheetPath = path.join(dist, "styles.css");
