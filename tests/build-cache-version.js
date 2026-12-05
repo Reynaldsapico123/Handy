@@ -108,13 +108,13 @@ for (const page of toolPages) {
   assert.doesNotMatch(pageHtml, /<script>\s*atOptions\s*=/);
 }
 const adLoader = fs.readFileSync(path.join(root, "ad-loader.js"), "utf8");
-const adFrame = fs.readFileSync(path.join(root, "dist", "ad-frame.html"), "utf8");
+const adFrame = fs.readFileSync(path.join(root, "dist", "ad-frame", "index.html"), "utf8");
 assert.match(adLoader, /usehandy\.online/);
 assert.match(adLoader, /https:\/\/bauval\.org\/22\/5328d0f437aa3959075485df90831b7d/);
 assert.match(adLoader, /sandbox/);
 assert.match(adFrame, /<aside id="adsterra-banner" aria-label="Advertisement"><\/aside>/);
 assert.match(adFrame, /<script src="\/ad-loader\.js" defer><\/script>/);
-assert.match(headers, /\/ad-frame\.html\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy:[^\r\n]*script-src 'self' 'unsafe-inline' https:\/\/bauval\.org/);
+assert.match(headers, /\/ad-frame\/\r?\n\s+! Content-Security-Policy\r?\n\s+Content-Security-Policy:[^\r\n]*script-src 'self' 'unsafe-inline' https:\/\/bauval\.org/);
 assert.doesNotMatch(
   globalCsp,
   /script-src[^;]*'unsafe-inline'/,
@@ -124,7 +124,7 @@ assert(serviceWorker.includes('"/ad-loader.js"'), "The ad loader should be avail
 for (const { hostname, pathname, expectedFrames, expectedScripts } of [
   { hostname: "usehandy.online", pathname: "/", expectedFrames: 1, expectedScripts: 0 },
   { hostname: "www.usehandy.online", pathname: "/calculator/", expectedFrames: 1, expectedScripts: 0 },
-  { hostname: "usehandy.online", pathname: "/ad-frame.html", expectedFrames: 0, expectedScripts: 1 },
+  { hostname: "usehandy.online", pathname: "/ad-frame/", expectedFrames: 0, expectedScripts: 1 },
   { hostname: "preview.pages.dev", pathname: "/", expectedFrames: 0, expectedScripts: 0 }
 ]) {
   const frames = [];
@@ -151,7 +151,7 @@ for (const { hostname, pathname, expectedFrames, expectedScripts } of [
   assert.equal(frames.length, expectedFrames, `The ad frame should be isolated on ${hostname}${pathname}.`);
   assert.equal(scripts.length, expectedScripts, `Adsterra should only load inside its isolated frame on ${hostname}${pathname}.`);
   if (expectedFrames) {
-    assert.equal(frames[0].src, "/ad-frame.html");
+    assert.equal(frames[0].src, "/ad-frame/");
     assert.equal(frames[0].width, "320");
     assert.equal(frames[0].height, "50");
     assert.equal(frames[0].attributes.frameborder, "0");

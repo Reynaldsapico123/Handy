@@ -4,7 +4,7 @@
     const container = document.getElementById("adsterra-banner");
     if (!container) return;
 
-    if (window.location.pathname === "/ad-frame.html") {
+    if (window.location.pathname === "/ad-frame/") {
       window.atOptions = {
         key: "5328d0f437aa3959075485df90831b7d",
         format: "iframe",
@@ -26,7 +26,7 @@
     frame.height = "50";
     frame.loading = "lazy";
     frame.referrerPolicy = "strict-origin-when-cross-origin";
-    frame.src = "/ad-frame.html";
+    frame.src = "/ad-frame/";
     frame.setAttribute("frameborder", "0");
     frame.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
     container.replaceChildren(frame);

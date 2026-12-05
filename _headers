@@ -65,6 +65,6 @@
 /vendor/*.js
   Cache-Control: public, max-age=31536000, immutable
 
-/ad-frame.html
+/ad-frame/
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline' https://bauval.org; style-src 'self' 'unsafe-inline'; img-src data: https://bauval.org https://cdn.storageimagedisplay.com https://static.nresystems.com; connect-src https://bauval.org https://static.nresystems.com; frame-src 'self' https://bauval.org; media-src 'none'; worker-src 'none'
