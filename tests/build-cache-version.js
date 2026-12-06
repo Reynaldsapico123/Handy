@@ -59,6 +59,7 @@ assert.match(toolsPage, /<title>Free Online Tools Directory \| UseHandy<\/title>
 assert.match(toolsPage, /<link rel="canonical" href="https:\/\/usehandy\.online\/tools\/">/);
 assert.match(toolsPage, /<body class="tools-directory">/);
 assert.match(toolsPage, /<link rel="stylesheet" href="\/styles\.css\?v=[a-f0-9]{12}">/);
+assert.match(toolsPage, /<script src="\/tools-directory\.js\?v=[a-f0-9]{12}" defer><\/script>/);
 assert.match(toolsPage, /<h1>All Free Online Tools<\/h1>/);
 const toolsDescription = toolsPage.match(/<meta name="description" content="([^"]+)">/)?.[1];
 assert(toolsDescription && toolsDescription.length <= 160, "Tools directory description should fit a typical search snippet.");
@@ -73,6 +74,7 @@ for (const url of listedToolUrls) {
 }
 assert.equal((toolsPage.match(/class="tool-card"/g) || []).length, 14);
 assert.match(serviceWorker, /"\/tools\/"/);
+assert.match(serviceWorker, /"\/tools-directory\.js"/);
 assert.match(serviceWorker, /"\/merge-pdf\/"/);
 assert.match(serviceWorker, /"\/merge-pdf\.js"/);
 assert.match(serviceWorker, /"\/merge-pdf\.css"/);
@@ -232,6 +234,7 @@ for (const assetPath of [
   "/password-generator.js",
   "/color-converter.js",
   "/merge-pdf.js",
+  "/tools-directory.js",
   "/tool-theme.js",
   "/pdf-tool-theme.js",
   "/compress-pdf-tool.js",

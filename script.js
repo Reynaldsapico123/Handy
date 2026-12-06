@@ -5238,6 +5238,13 @@ accountButton?.addEventListener("click", async () => {
   }
 });
 
+if (new URLSearchParams(window.location.search).get("openAccount") === "1") {
+  const cleanUrl = new URL(window.location.href);
+  cleanUrl.searchParams.delete("openAccount");
+  window.history.replaceState(window.history.state, "", cleanUrl);
+  window.addEventListener("load", () => accountButton?.click(), { once: true });
+}
+
 const welcomeModal = document.querySelector("#welcomeModal");
 const welcomeBack = document.querySelector("#welcomeBack");
 const welcomeNext = document.querySelector("#welcomeNext");

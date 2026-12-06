@@ -324,17 +324,29 @@ fs.writeFileSync(path.join(adDist, "_headers"), `${adFrameHeaderLines.join("\n")
 
 const toolsIndexPath = path.join(dist, "tools", "index.html");
 const toolsStylesheetPath = path.join(dist, "styles.css");
+const toolsDirectoryScriptPath = path.join(dist, "tools-directory.js");
 const toolsStylesheetVersion = crypto.createHash("sha256")
   .update(fs.readFileSync(toolsStylesheetPath))
   .digest("hex")
   .slice(0, 12);
+const toolsDirectoryScriptVersion = crypto.createHash("sha256")
+  .update(fs.readFileSync(toolsDirectoryScriptPath))
+  .digest("hex")
+  .slice(0, 12);
 const toolsIndexHtml = fs.readFileSync(toolsIndexPath, "utf8");
-const versionedToolsIndexHtml = toolsIndexHtml.replace(
+const versionedToolsStylesheetHtml = toolsIndexHtml.replace(
   'href="/styles.css"',
   `href="/styles.css?v=${toolsStylesheetVersion}"`
 );
-if (versionedToolsIndexHtml === toolsIndexHtml) {
+if (versionedToolsStylesheetHtml === toolsIndexHtml) {
   throw new Error("Could not version the tools directory stylesheet.");
+}
+const versionedToolsIndexHtml = versionedToolsStylesheetHtml.replace(
+  'src="/tools-directory.js"',
+  `src="/tools-directory.js?v=${toolsDirectoryScriptVersion}"`
+);
+if (versionedToolsIndexHtml === versionedToolsStylesheetHtml) {
+  throw new Error("Could not version the tools directory controls script.");
 }
 fs.writeFileSync(toolsIndexPath, versionedToolsIndexHtml);
 
