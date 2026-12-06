@@ -62,7 +62,7 @@ async function run() {
       await page.goto(baseUrl.href, { waitUntil: "networkidle" });
       await page.waitForFunction(() =>
         typeof window.handyFetchToolFragment === "function" &&
-        document.querySelectorAll("#toolGrid a.tool-item").length === 13
+        document.querySelectorAll("#toolGrid a.tool-item").length === 14
       );
 
       const tools = [

@@ -24,6 +24,7 @@ const APP_SHELL = [
   "/color-converter/",
   "/merge-pdf/",
   "/split-pdf/",
+  "/compress-pdf/",
   "/travel-kit/",
   "/learn/",
   "/about/",
@@ -76,6 +77,11 @@ const TOOL_ASSETS = [
   "/split-pdf-tool.html",
   "/split-pdf-tool.css",
   "/split-pdf-tool.js",
+  "/compress-pdf-tool.html",
+  "/compress-pdf-tool.css",
+  "/compress-pdf-tool.js",
+  "/vendor/pdfjs.min.mjs",
+  "/vendor/pdf.worker.min.mjs",
   "/node_modules/qrcode-generator/dist/qrcode.js",
   "/node_modules/jsqr/dist/jsQR.js"
 ];

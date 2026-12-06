@@ -43,7 +43,7 @@ async function verifyBrowser(name, browserType, contextOptions = {}) {
     assert.match(headers["content-security-policy"] || "", /default-src 'self'/);
     assert.match(headers["permissions-policy"] || "", /camera=\(self\)/);
     assert.strictEqual(await page.title(), "Free Online Tools: Calculator, Converter & More | UseHandy");
-    assert.strictEqual(await page.locator(".tool-entry").count(), 13);
+    assert.strictEqual(await page.locator(".tool-entry").count(), 14);
     const mobileLayout = await page.evaluate(() => ({
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,

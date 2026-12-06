@@ -8,6 +8,7 @@ const mimeTypes = {
   ".html": "text/html",
   ".css": "text/css",
   ".js": "text/javascript",
+  ".mjs": "text/javascript",
   ".png": "image/png",
   ".jpg": "image/jpeg",
   ".svg": "image/svg+xml"
@@ -29,6 +30,8 @@ async function runServiceWorkerUpdateTest(browserType, browserName) {
     const pagePath = requestPath === "/" ? "/index.html" : requestPath;
     const requestedPath = path.extname(pagePath) ? pagePath : `${pagePath}.html`;
     const filePath = requestPath.startsWith("/fragments/")
+      || requestPath.startsWith("/vendor/")
+      || ["/compress-pdf-tool.html", "/compress-pdf-tool.css", "/compress-pdf-tool.js"].includes(requestPath)
       ? path.resolve(root, "dist", `.${requestPath}`)
       : requestPath !== "/" && requestPath.endsWith("/")
         ? path.resolve(root, "dist", `.${requestPath}`, "index.html")

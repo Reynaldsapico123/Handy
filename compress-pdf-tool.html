@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171820">
+  <meta name="handy-build" content="BUILD_ID">
+  <title>Compress PDF tool</title>
+  <link rel="stylesheet" href="/compress-pdf-tool.css?v=BUILD_ID">
+  <script type="module" src="/compress-pdf-tool.js?v=BUILD_ID"></script>
+</head>
+<body>
+  <main class="compress-app">
+    <section class="compress-card" aria-labelledby="compressTitle">
+      <div class="compress-heading">
+        <span class="file-icon" aria-hidden="true">PDF</span>
+        <div>
+          <p class="eyebrow">PRIVATE BY DESIGN</p>
+          <h1 id="compressTitle">Compress a PDF</h1>
+        </div>
+      </div>
+      <p class="compress-intro">Make a PDF smaller for sharing or storage. Your file is processed on this device and never uploaded.</p>
+
+      <aside class="quality-notice" aria-label="Compression quality note">
+        <strong>Know what compression changes</strong>
+        <p>Pages are converted to images. Text won’t stay searchable or selectable, and vector details may look softer. Keep your original if you need accessible or editable text.</p>
+      </aside>
+
+      <label class="file-picker" for="pdfFile">
+        <span class="picker-icon" aria-hidden="true">＋</span>
+        <span><strong>Choose a PDF</strong><small id="fileName">Select a file from your device</small></span>
+        <input id="pdfFile" type="file" accept="application/pdf,.pdf">
+      </label>
+
+      <div class="file-summary" id="fileSummary" hidden></div>
+      <label class="quality-label" for="compressionLevel">Image quality</label>
+      <select id="compressionLevel" class="quality-select">
+        <option value="small">Smaller file · 96 DPI</option>
+        <option value="balanced" selected>Balanced · 144 DPI</option>
+        <option value="quality">Higher quality · 180 DPI</option>
+      </select>
+
+      <div class="compress-actions">
+        <button id="compressButton" class="primary-button" type="button" disabled>Compress and download</button>
+        <button id="clearButton" class="secondary-button" type="button" hidden>Choose another file</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite">Your PDF is processed only in this browser.</p>
+      <p class="privacy-note"><span aria-hidden="true">🔒</span> Files never leave your device.</p>
+    </section>
+  </main>
+</body>
+</html>

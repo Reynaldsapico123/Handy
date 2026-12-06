@@ -276,6 +276,17 @@ esbuild.buildSync({
   outfile: path.join(dist, "split-pdf-tool.js")
 });
 
+esbuild.buildSync({
+  entryPoints: [path.join(root, "compress-pdf-tool.js")],
+  bundle: true,
+  minify: true,
+  platform: "browser",
+  format: "esm",
+  target: "es2022",
+  legalComments: "none",
+  outfile: path.join(dist, "compress-pdf-tool.js")
+});
+
 const adFrameIndexPath = path.join(dist, "ad-frame", "index.html");
 const adFrameHtml = fs.readFileSync(adFrameIndexPath, "utf8");
 const versionedAdFrameHtml = adFrameHtml.replace(
@@ -375,6 +386,14 @@ fs.copyFileSync(
   path.join(root, "node_modules", "@supabase", "supabase-js", "dist", "umd", "supabase.js"),
   path.join(vendorDirectory, "supabase.js")
 );
+fs.copyFileSync(
+  path.join(root, "node_modules", "pdfjs-dist", "legacy", "build", "pdf.min.mjs"),
+  path.join(vendorDirectory, "pdfjs.min.mjs")
+);
+fs.copyFileSync(
+  path.join(root, "node_modules", "pdfjs-dist", "legacy", "build", "pdf.worker.min.mjs"),
+  path.join(vendorDirectory, "pdf.worker.min.mjs")
+);
 
 const indexPath = path.join(dist, "index.html");
 const html = fs.readFileSync(indexPath, "utf8");
@@ -400,8 +419,11 @@ const buildId = buildFingerprint.digest("hex").slice(0, 12);
 for (const file of listFiles(dist)) {
   if (!file.endsWith(".html") || file === indexPath) continue;
   const pageHtml = fs.readFileSync(file, "utf8");
-  if (pageHtml.includes("v=BUILD_ID")) {
-    fs.writeFileSync(file, pageHtml.replaceAll("v=BUILD_ID", `v=${buildId}`));
+  if (pageHtml.includes("v=BUILD_ID") || pageHtml.includes('content="BUILD_ID"')) {
+    const versionedPage = pageHtml
+      .replaceAll("v=BUILD_ID", `v=${buildId}`)
+      .replaceAll('content="BUILD_ID"', `content="${buildId}"`);
+    fs.writeFileSync(file, versionedPage);
   }
 }
 const stampedHtml = html.replace(

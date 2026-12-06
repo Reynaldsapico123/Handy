@@ -67,7 +67,7 @@ async function run() {
 
     const localOrigin = `http://127.0.0.1:${server.address().port}`;
     await page.goto(`${localOrigin}/`, { waitUntil: "networkidle" });
-    assert.strictEqual(await page.locator(".tool-entry").count(), 13);
+    assert.strictEqual(await page.locator(".tool-entry").count(), 14);
     assert.deepStrictEqual(pageErrors, [], "Malformed preferences caused uncaught page errors.");
 
     await page.evaluate(() => window.navigateHandyPage("tools"));

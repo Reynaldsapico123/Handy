@@ -52,7 +52,7 @@ assert.equal(
 );
 assert.equal(
   websiteGraph.find((item) => item["@type"] === "ItemList")?.numberOfItems,
-  13
+  14
 );
 const toolsPage = fs.readFileSync(path.join(root, "dist", "tools", "index.html"), "utf8");
 assert.match(toolsPage, /<title>Free Online Tools Directory \| UseHandy<\/title>/);
@@ -66,16 +66,18 @@ const toolsStructuredData = JSON.parse(
   toolsPage.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || "null"
 );
 assert.equal(toolsStructuredData["@type"], "CollectionPage");
-assert.equal(toolsStructuredData.mainEntity.numberOfItems, 13);
+assert.equal(toolsStructuredData.mainEntity.numberOfItems, 14);
 const listedToolUrls = toolsStructuredData.mainEntity.itemListElement.map((item) => item.url);
 for (const url of listedToolUrls) {
   assert(toolsPage.includes(`href="${new URL(url).pathname}"`), `Tools directory should link to ${url}.`);
 }
-assert.equal((toolsPage.match(/class="tool-card"/g) || []).length, 13);
+assert.equal((toolsPage.match(/class="tool-card"/g) || []).length, 14);
 assert.match(serviceWorker, /"\/tools\/"/);
 assert.match(serviceWorker, /"\/merge-pdf\/"/);
 assert.match(serviceWorker, /"\/merge-pdf\.js"/);
 assert.match(serviceWorker, /"\/merge-pdf\.css"/);
+assert.match(serviceWorker, /"\/compress-pdf\/"/);
+assert.match(serviceWorker, /"\/vendor\/pdf.worker.min.mjs"/);
 assert.match(html, /<aside class="ad-banner-bottom" id="adsterra-banner" aria-label="Advertisement">/);
 assert.match(sitemap, /<loc>https:\/\/usehandy\.online\/<\/loc>/);
 assert.deepEqual(
@@ -88,6 +90,7 @@ assert.doesNotMatch(sourceSitemap, /<lastmod>/, "The checked-in sitemap should n
 assert.match(robots, /^User-agent: \*\r?\nAllow: \/\r?\n\r?\nSitemap: https:\/\/usehandy\.online\/sitemap\.xml\r?\n?$/);
 assert.match(html, /<a href="\/learn\/" class="learn-link">Explore guides/);
 assert.match(html, /<a href="\/merge-pdf\/">Merge PDF files in your browser<\/a>/);
+assert.match(html, /<a href="\/compress-pdf\/">Compress PDF files in your browser<\/a>/);
 assert.match(html, /<a class="brand" href="\/"/);
 assert.match(headers, /script-src 'self' https:\/\/bauval\.org https:\/\/static\.cloudflareinsights\.com/);
 assert(globalCsp, "The site-wide Content Security Policy should be present.");
@@ -118,6 +121,13 @@ for (const page of toolPages) {
     assert(pageHtml.includes(`<script src="/merge-pdf.js?v=${buildId}" defer></script>`));
     assert(pageHtml.includes(`<link rel="stylesheet" href="/merge-pdf.css?v=${buildId}">`));
     assert.doesNotMatch(pageHtml, /<iframe[^>]+title="Interactive Merge PDF"/);
+  }
+  if (page.slug === "compress-pdf") {
+    const compressionHtml = fs.readFileSync(path.join(root, "dist", "compress-pdf-tool.html"), "utf8");
+    assert(compressionHtml.includes(`<meta name="handy-build" content="${buildId}">`));
+    assert(compressionHtml.includes(`<script type="module" src="/compress-pdf-tool.js?v=${buildId}"></script>`));
+    assert(compressionHtml.includes(`<link rel="stylesheet" href="/compress-pdf-tool.css?v=${buildId}">`));
+    assert.doesNotMatch(compressionHtml, /BUILD_ID/);
   }
 }
 const adLoader = fs.readFileSync(path.join(root, "ad-loader.js"), "utf8");
@@ -220,6 +230,9 @@ for (const assetPath of [
   "/password-generator.js",
   "/color-converter.js",
   "/merge-pdf.js",
+  "/compress-pdf-tool.js",
+  "/vendor/pdfjs.min.mjs",
+  "/vendor/pdf.worker.min.mjs",
   "/ad-loader.js"
 ]) {
   const escapedPath = assetPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

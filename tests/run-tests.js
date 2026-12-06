@@ -21,6 +21,8 @@ const server = http.createServer((request, response) => {
   const pagePath = requestPath === "/" ? "/index.html" : requestPath;
   const requestedPath = path.extname(pagePath) ? pagePath : `${pagePath}.html`;
   const filePath = requestPath.startsWith("/fragments/")
+    || requestPath.startsWith("/vendor/")
+    || ["/compress-pdf-tool.html", "/compress-pdf-tool.css", "/compress-pdf-tool.js"].includes(requestPath)
     ? path.resolve(root, "dist", `.${requestPath}`)
     : requestPath !== "/" && requestPath.endsWith("/")
       ? path.resolve(root, "dist", `.${requestPath}`, "index.html")
@@ -262,7 +264,7 @@ async function run() {
       await accountScopeContext.close();
     }
     assert.strictEqual(await page.title(), "Free Online Tools: Calculator, Converter & More | UseHandy");
-    assert.strictEqual(await page.locator(".tool-entry").count(), 13);
+    assert.strictEqual(await page.locator(".tool-entry").count(), 14);
     assert.strictEqual(await page.locator("#tools").isVisible(), false, "Tool cards should be exclusive to the Tools page.");
     assert.strictEqual(await page.locator("#adBannerSlot").count(), 0, "The inactive ad placeholder should not be displayed.");
     await page.evaluate(() => window.navigateHandyPage("tools"));

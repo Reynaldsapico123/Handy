@@ -16,7 +16,24 @@ module.exports = [
         { question: "How do I split specific pages?", answer: "Enter comma-separated page numbers or ranges, such as 1-3, 5, 8-10. Each entry becomes its own PDF." },
         { question: "Can I split a password-protected PDF?", answer: "Not currently. Remove the password protection using a trusted tool before selecting the PDF." }
       ],
-      related: [{ slug: "merge-pdf", name: "Merge PDF" }, { slug: "tools", name: "All UseHandy tools" }]
+      related: [{ slug: "merge-pdf", name: "Merge PDF" }, { slug: "compress-pdf", name: "Compress PDF" }]
+    },
+    {
+      slug: "compress-pdf", name: "Compress PDF", standaloneTool: true,
+      embedUrl: "/compress-pdf-tool.html?v=BUILD_ID",
+      title: "Compress PDF Online for Free – Reduce PDF Size Privately | UseHandy",
+      description: "Compress a PDF online for free with adjustable image quality. Your document is processed locally in your browser and is never uploaded to UseHandy.",
+      h1: "Compress PDF files online",
+      intro: "Reduce PDF file size for sharing or storage. Choose an image quality level and compare the result before keeping it.",
+      steps: ["Choose a PDF from your device.", "Select smaller, balanced, or higher image quality.", "Compress and download the new PDF, then compare its size with the original."],
+      supportedTitle: "Image-based PDF compression",
+      supported: "Pages are rendered as JPEG images and assembled into a new PDF. This can reduce image-heavy documents, but output size varies. Text becomes non-searchable and non-selectable, and vector details may look softer. Your file stays in your browser; password-protected PDFs are not supported.",
+      faqs: [
+        { question: "Is my PDF uploaded?", answer: "No. The PDF is read and processed locally in your browser. UseHandy does not receive the file." },
+        { question: "Will the compressed PDF always be smaller?", answer: "No. Results depend on the source PDF. The tool reports both file sizes; the output can be larger than the original." },
+        { question: "Can I search or select text in the compressed PDF?", answer: "No. Compression renders each page as an image, so text is no longer searchable or selectable. Keep your original if you need editable or accessible text." }
+      ],
+      related: [{ slug: "merge-pdf", name: "Merge PDF" }, { slug: "split-pdf", name: "Split PDF" }]
     },
     {
     slug: "qr-code-generator", toolId: "qr", name: "QR Code Generator",
@@ -197,7 +214,7 @@ module.exports = [
       { question: "Can I change the order before merging?", answer: "Yes. Use the up and down controls beside each file to choose the order of the merged pages." },
       { question: "Why will a PDF not merge?", answer: "The file may be damaged, password-protected, or not a valid PDF. Try an unprotected PDF file." }
     ],
-    related: [{ slug: "qr-code-generator", name: "QR Code Generator" }, { slug: "bill-splitter", name: "Bill Splitter" }]
+    related: [{ slug: "split-pdf", name: "Split PDF" }, { slug: "compress-pdf", name: "Compress PDF" }]
   },
   {
     slug: "travel-kit", name: "Travel Kit", embedPath: "/#travelKit", embedHeight: 900,
