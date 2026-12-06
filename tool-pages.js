@@ -2,6 +2,23 @@
 // remain the same first-party app modules used by the homepage.
 module.exports = [
   {
+      slug: "split-pdf", name: "Split PDF", standaloneTool: true,
+      embedUrl: "/split-pdf-tool.html?v=BUILD_ID",
+      title: "Split PDF Online for Free – Extract PDF Pages Privately | UseHandy",
+      description: "Split a PDF online for free by selecting page ranges. Your document is processed locally in your browser and is never uploaded to UseHandy.",
+      h1: "Split PDF files online",
+      intro: "Extract the pages you need from a PDF. Choose page ranges and download a new PDF, with all processing kept in your browser.",
+      steps: ["Choose a PDF from your device.", "Enter pages or ranges, such as 1-3, 5, 8-10.", "Create and download one PDF for each range you entered."],
+      supportedTitle: "Private PDF page extraction",
+      supported: "Use comma-separated page numbers and ranges to create separate PDF files. The selected file is read and processed on your device; its contents are not sent to UseHandy. Password-protected PDFs are not supported.",
+      faqs: [
+        { question: "Is my PDF uploaded?", answer: "No. The PDF is read and processed locally in your browser. UseHandy does not receive the file." },
+        { question: "How do I split specific pages?", answer: "Enter comma-separated page numbers or ranges, such as 1-3, 5, 8-10. Each entry becomes its own PDF." },
+        { question: "Can I split a password-protected PDF?", answer: "Not currently. Remove the password protection using a trusted tool before selecting the PDF." }
+      ],
+      related: [{ slug: "merge-pdf", name: "Merge PDF" }, { slug: "tools", name: "All UseHandy tools" }]
+    },
+    {
     slug: "qr-code-generator", toolId: "qr", name: "QR Code Generator",
     title: "Free QR Code Generator Online – UseHandy",
     description: "Create free QR codes online with UseHandy. Generate QR codes for URLs, text, Wi-Fi, email, and phone numbers. Download or share your QR codes instantly.",

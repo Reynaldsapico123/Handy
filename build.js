@@ -45,7 +45,7 @@ function escapeHtml(value) {
 function renderToolPage(page) {
   const canonical = `https://usehandy.online/${page.slug}/`;
   const breadcrumbId = `${canonical}#breadcrumb`;
-  const isInteractiveTool = Boolean(page.toolId || page.interactiveMarkupPath);
+  const isInteractiveTool = Boolean(page.toolId || page.interactiveMarkupPath || page.standaloneTool);
   const activeNavigation = isInteractiveTool ? "tools" : page.slug;
   const navigationLink = (id, href, label) =>
     `<a href="${href}"${activeNavigation === id ? ' aria-current="page"' : ""}>${label}</a>`;
@@ -84,11 +84,11 @@ function renderToolPage(page) {
   }
   const structuredData = JSON.stringify({ "@context": "https://schema.org", "@graph": graph })
     .replace(/</g, "\\u003c");
-  const embedUrl = page.interactiveMarkupPath
+  const embedUrl = page.embedUrl || (page.interactiveMarkupPath
     ? null
     : page.embedPath
       ? `/?embed=1${page.embedPath.slice(1)}`
-      : `/?tool=${encodeURIComponent(page.toolId)}${page.mode ? `&mode=${encodeURIComponent(page.mode)}` : ""}&embed=1`;
+      : `/?tool=${encodeURIComponent(page.toolId)}${page.mode ? `&mode=${encodeURIComponent(page.mode)}` : ""}&embed=1`);
   const interactiveMarkup = page.interactiveMarkupPath
     ? fs.readFileSync(path.join(root, page.interactiveMarkupPath), "utf8")
     : null;
@@ -263,6 +263,17 @@ esbuild.buildSync({
   target: "es2020",
   legalComments: "none",
   outfile: path.join(dist, "merge-pdf.js")
+});
+
+esbuild.buildSync({
+  entryPoints: [path.join(root, "split-pdf-tool.js")],
+  bundle: true,
+  minify: true,
+  platform: "browser",
+  format: "iife",
+  target: "es2020",
+  legalComments: "none",
+  outfile: path.join(dist, "split-pdf-tool.js")
 });
 
 const adFrameIndexPath = path.join(dist, "ad-frame", "index.html");

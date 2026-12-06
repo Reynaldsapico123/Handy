@@ -66,7 +66,7 @@ async function run() {
     assert.match(permissionsPolicy, /geolocation=\(\)/);
     assert.match(permissionsPolicy, /microphone=\(\)/);
     assert.strictEqual(await page.title(), "Free Online Tools: Calculator, Converter & More | UseHandy");
-    assert.strictEqual(await page.locator(".tool-entry").count(), 12);
+    assert.strictEqual(await page.locator(".tool-entry").count(), 13);
     const liveBuildId = await page.evaluate(() =>
       document.querySelector('meta[name="handy-build"]')?.content || "unknown"
     );

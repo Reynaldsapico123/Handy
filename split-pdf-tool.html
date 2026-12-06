@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171820">
+  <title>Split PDF tool</title>
+  <link rel="stylesheet" href="/split-pdf-tool.css?v=BUILD_ID">
+  <script src="/split-pdf-tool.js?v=BUILD_ID" defer></script>
+</head>
+<body>
+  <main class="split-app">
+    <section class="split-card" aria-labelledby="splitTitle">
+      <div class="split-heading">
+        <span class="file-icon" aria-hidden="true">PDF</span>
+        <div>
+          <p class="eyebrow">PRIVATE BY DESIGN</p>
+          <h1 id="splitTitle">Split a PDF</h1>
+        </div>
+      </div>
+      <p class="split-intro">Choose the pages you need. Your document stays on this device and is never uploaded.</p>
+
+      <label class="file-picker" for="pdfFile">
+        <span class="picker-icon" aria-hidden="true">＋</span>
+        <span><strong>Choose a PDF</strong><small id="fileName">Select a file from your device</small></span>
+        <input id="pdfFile" type="file" accept="application/pdf,.pdf">
+      </label>
+
+      <div class="file-summary" id="fileSummary" hidden></div>
+      <label class="range-label" for="pageRanges">Page ranges</label>
+      <input id="pageRanges" class="range-input" type="text" placeholder="Example: 1-3, 5, 8-10" autocomplete="off" inputmode="text" aria-describedby="rangeHelp">
+      <p id="rangeHelp" class="help-text">Each comma-separated number or range creates a separate PDF. Pages are counted from 1.</p>
+
+      <div class="split-actions">
+        <button id="splitButton" class="primary-button" type="button" disabled>Split and download</button>
+        <button id="clearButton" class="secondary-button" type="button" hidden>Choose another file</button>
+      </div>
+      <p id="status" class="status" role="status" aria-live="polite">Your PDF is processed only in this browser.</p>
+      <p class="privacy-note"><span aria-hidden="true">🔒</span> Files never leave your device.</p>
+    </section>
+  </main>
+</body>
+</html>

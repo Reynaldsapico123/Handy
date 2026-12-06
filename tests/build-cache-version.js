@@ -52,7 +52,7 @@ assert.equal(
 );
 assert.equal(
   websiteGraph.find((item) => item["@type"] === "ItemList")?.numberOfItems,
-  12
+  13
 );
 const toolsPage = fs.readFileSync(path.join(root, "dist", "tools", "index.html"), "utf8");
 assert.match(toolsPage, /<title>Free Online Tools Directory \| UseHandy<\/title>/);
@@ -66,12 +66,12 @@ const toolsStructuredData = JSON.parse(
   toolsPage.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || "null"
 );
 assert.equal(toolsStructuredData["@type"], "CollectionPage");
-assert.equal(toolsStructuredData.mainEntity.numberOfItems, 12);
+assert.equal(toolsStructuredData.mainEntity.numberOfItems, 13);
 const listedToolUrls = toolsStructuredData.mainEntity.itemListElement.map((item) => item.url);
 for (const url of listedToolUrls) {
   assert(toolsPage.includes(`href="${new URL(url).pathname}"`), `Tools directory should link to ${url}.`);
 }
-assert.equal((toolsPage.match(/class="tool-card"/g) || []).length, 12);
+assert.equal((toolsPage.match(/class="tool-card"/g) || []).length, 13);
 assert.match(serviceWorker, /"\/tools\/"/);
 assert.match(serviceWorker, /"\/merge-pdf\/"/);
 assert.match(serviceWorker, /"\/merge-pdf\.js"/);
