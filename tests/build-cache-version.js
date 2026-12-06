@@ -105,6 +105,8 @@ for (const page of toolPages) {
   assert(pageHtml.includes(`<title>${escapeHtml(page.title)}</title>`));
   assert(pageHtml.includes(`<meta name="description" content="${escapeHtml(page.description)}">`));
   assert(pageHtml.includes(`<link rel="canonical" href="${canonical}">`));
+  assert(pageHtml.includes(`<script src="/tool-theme.js?v=${buildId}"></script>`));
+  assert(pageHtml.includes('id="siteThemeToggle"'));
   assert(pageHtml.includes(`<a class="tool-jump" href="#interactive-tool">Use ${escapeHtml(page.name)}</a>`));
   assert(pageHtml.includes(`<section class="tool-area" id="interactive-tool" aria-label="Interactive ${escapeHtml(page.name)}">`));
   assert(pageHtml.includes(`<meta property="og:url" content="${canonical}">`));
@@ -230,6 +232,8 @@ for (const assetPath of [
   "/password-generator.js",
   "/color-converter.js",
   "/merge-pdf.js",
+  "/tool-theme.js",
+  "/pdf-tool-theme.js",
   "/compress-pdf-tool.js",
   "/vendor/pdfjs.min.mjs",
   "/vendor/pdf.worker.min.mjs",

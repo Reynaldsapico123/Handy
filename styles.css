@@ -3979,6 +3979,98 @@ body.dark.tools-directory .tool-card:hover { border-color: var(--accent-text); }
   .learn-copy { padding: 36px; }
 }
 
+/* Professional visual refinement: restrained surfaces, clearer hierarchy, and consistent spacing. */
+:root {
+  --muted: #626b7b;
+  --line: #e4e7ef;
+  --accent: #6f54de;
+  --accent-text: #5e47c4;
+  --accent-soft: #f1edff;
+  --header: rgba(247, 248, 252, .96);
+}
+body.dark {
+  --muted: #a9abba;
+  --line: #30313c;
+  --accent: #7559e8;
+  --accent-text: #b8a8ff;
+  --accent-soft: #302e43;
+  --header: rgba(23, 24, 32, .94);
+}
+.header { box-shadow: 0 1px 0 rgba(26, 31, 48, .025); }
+.nav-shell { width: min(1160px, calc(100% - 48px)); }
+.brand-mark { border-radius: 10px; transform: none; box-shadow: 0 5px 14px rgba(117, 89, 232, .18); }
+.nav-links { gap: clamp(14px, 1.7vw, 26px); }
+.nav-links a { font-size: 14px; }
+.hero { width: min(1160px, calc(100% - 48px)); padding: 68px 0 54px; }
+body.handy-page-mode .hero.active { padding: 34px 0 28px; }
+.hero h1 { max-width: 820px; margin-inline: auto; font-size: clamp(42px, 5.2vw, 62px); line-height: 1.08; letter-spacing: -.052em; }
+.hero-copy > p { max-width: 620px; font-size: 17px; }
+.search-bar { height: 64px; border-radius: 16px; box-shadow: 0 10px 30px rgba(35, 42, 66, .06); }
+.search-bar:focus-within { box-shadow: 0 12px 32px rgba(117, 89, 232, .12); }
+.home-seo-content {
+  width: min(100%, 1080px);
+  margin-top: 32px;
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: 0 14px 34px rgba(26, 31, 48, .045);
+}
+.home-seo-intro { margin-bottom: 24px; }
+.home-seo-intro h2 { font-size: clamp(24px, 3vw, 31px); letter-spacing: -.045em; }
+.home-seo-intro > p:last-child { max-width: 700px; margin-inline: auto; font-size: 14px; }
+.home-seo-groups { gap: 16px; }
+.home-seo-groups > section {
+  min-height: 200px;
+  padding: 20px;
+  border-radius: 16px;
+  box-shadow: 0 4px 14px rgba(26, 31, 48, .035);
+}
+.home-seo-groups h3 { font-size: 16px; letter-spacing: -.015em; }
+.home-seo-groups section > p { font-size: 13px; }
+.home-seo-groups ul { gap: 9px; }
+.home-seo-groups a { font-size: 13px; }
+.tools-section { width: min(1160px, calc(100% - 48px)); padding: 44px 0 76px; }
+.section-heading { margin-bottom: 22px; }
+.section-heading h2 { font-size: 32px; letter-spacing: -.045em; }
+.tool-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.tool-item {
+  min-height: 104px;
+  padding: 18px 52px 18px 20px;
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgba(26, 31, 48, .035);
+  transition: transform 160ms ease, border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+.tool-item:hover {
+  transform: translateY(-2px);
+  border-color: rgba(111, 84, 222, .42);
+  background: var(--surface);
+  box-shadow: 0 12px 24px rgba(47, 39, 91, .09);
+}
+.tool-item h3 { font-size: 16px; letter-spacing: -.015em; }
+.tool-item p { margin-top: 4px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.tool-item .tool-link {
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--accent-soft);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.tool-item .tool-link:hover { text-decoration: none; filter: brightness(.97); }
+body.dark .tool-item { box-shadow: 0 5px 16px rgba(0, 0, 0, .12); }
+body.dark .tool-item:hover { background: #242530; border-color: rgba(184, 168, 255, .42); }
+body.dark .home-seo-content { box-shadow: 0 14px 34px rgba(0, 0, 0, .14); }
+body.dark .home-seo-groups > section { box-shadow: none; }
+@media (max-width: 700px) {
+  .hero { padding: 48px 0 40px; }
+  body.handy-page-mode .hero.active { padding: 26px 0 20px; }
+  .home-seo-content { margin-top: 24px; padding: 20px; border-radius: 18px; }
+  .home-seo-groups > section { min-height: 0; padding: 17px; }
+  .tools-section { padding: 34px 0 56px; }
+  .tool-list { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tool-item { min-height: 96px; padding: 16px 48px 16px 16px; }
+}
+
 @media (max-width: 640px) {
   body { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
   .account-modal { padding: 8px; }

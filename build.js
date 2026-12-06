@@ -107,7 +107,7 @@ function renderToolPage(page) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="${escapeHtml(page.description)}">
   <meta name="robots" content="index,follow,max-image-preview:large">
-  <meta name="theme-color" content="#171820">
+  <meta name="theme-color" content="#f7f8fc">
   <meta property="og:site_name" content="UseHandy">
   <meta property="og:locale" content="en_US">
   <meta property="og:title" content="${escapeHtml(page.title)}">
@@ -123,6 +123,7 @@ function renderToolPage(page) {
   <script type="application/ld+json">${structuredData}</script>
   <link rel="canonical" href="${canonical}">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script src="/tool-theme.js?v=BUILD_ID"></script>
   ${page.interactiveMarkupPath
     ? '<link rel="stylesheet" href="/merge-pdf.css?v=BUILD_ID">\n  <script src="/merge-pdf.js?v=BUILD_ID" defer></script>'
     : ""}
@@ -145,7 +146,13 @@ function renderToolPage(page) {
         ${navigationLink("privacy", "/privacy/", "Privacy")}
         ${navigationLink("feedback", "/feedback/", "Feedback")}
       </nav>
-      <div class="site-header-status" aria-label="Connection status"><span></span>Online</div>
+      <div class="site-header-actions">
+        <div class="site-header-status" aria-label="Connection status"><span></span>Online</div>
+        <button class="site-theme-toggle" id="siteThemeToggle" type="button" aria-label="Switch to dark mode" aria-pressed="false">
+          <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
+          <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.1A8.5 8.5 0 0 1 9.9 3.5 8.5 8.5 0 1 0 20.5 14.1Z"/></svg>
+        </button>
+      </div>
     </div>
   </header>
   <main>

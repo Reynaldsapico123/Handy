@@ -28,6 +28,7 @@
       const embeddedDocument = frame.contentDocument;
       if (!embeddedDocument?.body) return;
       embeddedDocument.body.classList.add("handy-embedded-app");
+      embeddedDocument.body.classList.toggle("dark", localStorage.getItem("handy-theme") === "dark");
       embeddedDocument.body.style.paddingBottom = "0";
       const header = embeddedDocument.querySelector(".header");
       if (header) header.style.display = "none";

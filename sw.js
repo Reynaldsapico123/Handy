@@ -77,6 +77,8 @@ const TOOL_ASSETS = [
   "/split-pdf-tool.html",
   "/split-pdf-tool.css",
   "/split-pdf-tool.js",
+  "/tool-theme.js",
+  "/pdf-tool-theme.js",
   "/compress-pdf-tool.html",
   "/compress-pdf-tool.css",
   "/compress-pdf-tool.js",

@@ -32,6 +32,12 @@
 /tool-page-runtime.js
   Cache-Control: public, max-age=31536000, immutable
 
+/tool-theme.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/pdf-tool-theme.js
+  Cache-Control: public, max-age=31536000, immutable
+
 /ad-loader.js
   Cache-Control: public, max-age=31536000, immutable
 

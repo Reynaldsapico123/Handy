@@ -62,6 +62,10 @@ async function run() {
     await page.goto(new URL("/compress-pdf/", process.env.HANDY_DEPLOYMENT_URL || localOrigin).href, { waitUntil: "networkidle" });
     const frame = page.frameLocator("iframe");
     assert.match(await frame.locator(".quality-notice").innerText(), /stay searchable or selectable/i);
+    await page.locator("#siteThemeToggle").click();
+    await page.waitForFunction(() => document.querySelector("iframe")?.contentDocument?.body?.classList.contains("dark"));
+    await page.locator("#siteThemeToggle").click();
+    await page.waitForFunction(() => !document.querySelector("iframe")?.contentDocument?.body?.classList.contains("dark"));
 
     const pdf = await PDFDocument.create();
     const image = await pdf.embedPng(createNoisyPng(900, 900));
