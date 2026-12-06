@@ -2102,6 +2102,8 @@ async function run() {
       assert.match(await directPage.locator("#travelChecklistStatus").textContent(), /Add checklist items now/);
       await directPage.click("#startFirstTravelKit");
       assert.strictEqual(await directPage.evaluate(() => document.activeElement.id), "travelKitName");
+      await directPage.locator("#travelKitRegionalDetails > summary").click();
+      await directPage.locator("#travelKitPlanningDetails > summary").click();
       await directPage.click("[data-checklist-template='essentials']");
       assert.strictEqual(await directPage.locator("#travelChecklistList .travel-checklist-item").count(), 5);
       await directPage.fill("#travelChecklistItem", "Boarding pass");
@@ -2631,6 +2633,7 @@ async function run() {
       );
       await directPage.click("#newTravelKit");
       assert.strictEqual(await directPage.locator("#travelKitName").inputValue(), "");
+      await directPage.locator("#travelKitRegionalDetails > summary").click();
       await directPage.fill("#travelKitName", "Paris weekend");
       await directPage.fill("#travelKitDestination", "Paris, France");
       await directPage.selectOption("#travelKitHomeCurrency", "GBP");

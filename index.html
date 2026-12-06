@@ -428,16 +428,18 @@
           </div>
         </section>
         <aside class="travel-kit-empty" id="travelKitEmpty" hidden>
-          <strong>Plan your first trip</strong>
-          <ol>
-            <li>Enter a trip name and destination; you can add checklist items before saving.</li>
-            <li>Save the trip to keep the checklist, timeline, and budget together.</li>
-            <li>Set a budget and update your trip details anytime.</li>
-          </ol>
-          <button type="button" id="startFirstTravelKit">Start a trip</button>
+          <span class="travel-kit-step-label">FIRST TRIP</span>
+          <strong>Ready to plan your first trip?</strong>
+          <p>Start with a name, destination, and dates. You can add packing, itinerary, and budget details after saving.</p>
+          <button type="button" id="startFirstTravelKit">Start with trip basics</button>
         </aside>
         <form id="travelKitForm" class="travel-kit-form" novalidate>
-          <div class="travel-kit-fields">
+          <div class="travel-kit-first-step">
+            <p class="travel-kit-step-label">STEP 1 OF 2</p>
+            <h3>Trip basics</h3>
+            <p>Start with the details you know. You can add the rest later.</p>
+          </div>
+          <div class="travel-kit-fields travel-kit-basics-fields">
             <label>
               Kit name
               <input id="travelKitName" type="text" maxlength="50" placeholder="Tokyo getaway" enterkeyhint="next" required>
@@ -451,6 +453,20 @@
               <p id="travelPlanningSuggestionText"></p>
               <button type="button" id="applyTravelPlanningSuggestion">Apply suggestions</button>
             </aside>
+            <label>
+              Start date
+              <input id="travelKitStartDate" type="date">
+            </label>
+            <label>
+              End date
+              <input id="travelKitEndDate" type="date">
+            </label>
+          </div>
+          <details class="travel-kit-disclosure travel-kit-regional-settings" id="travelKitRegionalDetails">
+            <summary>
+              <span><strong>Currency and destination time</strong><small>Optional · personalize your trip tools</small></span>
+            </summary>
+            <div class="travel-kit-fields">
             <label>
               Home currency
               <select id="travelKitHomeCurrency">
@@ -505,18 +521,20 @@
                 <option value="America/Sao_Paulo">São Paulo</option>
               </select>
             </label>
-            <label>
-              Start date
-              <input id="travelKitStartDate" type="date">
-            </label>
-            <label>
-              End date
-              <input id="travelKitEndDate" type="date">
-            </label>
+            </div>
+          </details>
+          <div class="travel-kit-step-two-heading">
+            <p class="travel-kit-step-label">STEP 2 OF 2 · OPTIONAL</p>
+            <h3>Build your trip plan</h3>
+            <p>Save the trip to unlock your packing checklist, itinerary, and budget.</p>
           </div>
           <p class="travel-date-summary" id="travelDateSummary" role="status" aria-live="polite">
             Add dates to define the trip range.
           </p>
+          <details class="travel-kit-disclosure travel-kit-planning-details" id="travelKitPlanningDetails">
+            <summary>
+              <span><strong>Open trip planning tools</strong><small>Packing checklist · itinerary · expenses</small></span>
+            </summary>
           <label class="travel-kit-note">
             Optional note or link for the trip QR code
             <textarea id="travelKitQrNote" maxlength="500" rows="2" placeholder="Meeting point, itinerary link, or useful note" enterkeyhint="done"></textarea>
@@ -671,6 +689,7 @@
             </div>
             <ul class="travel-expense-list" id="travelExpenseList"></ul>
           </div>
+          </details>
           <div class="travel-kit-save-actions">
             <button type="submit" class="travel-kit-save" id="saveTravelKit">Save new trip</button>
             <button type="button" class="travel-kit-clear" id="deleteTravelKit" disabled>Delete trip</button>

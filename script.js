@@ -1597,6 +1597,10 @@ function showToast(message, action) {
 }
 
 const travelKitForm = document.querySelector("#travelKitForm");
+const travelKitPanel = document.querySelector(".travel-kit-panel");
+const travelKitOpenPanel = document.querySelector(".travel-kit-open");
+const travelKitRegionalDetails = document.querySelector("#travelKitRegionalDetails");
+const travelKitPlanningDetails = document.querySelector("#travelKitPlanningDetails");
 const travelKitStatus = document.querySelector("#travelKitStatus");
 const travelKitSelector = document.querySelector("#travelKitSelector");
 const saveTravelKitButton = document.querySelector("#saveTravelKit");
@@ -2067,6 +2071,10 @@ function showTravelKit(id) {
   activeTravelKitId = id;
   travelKitDraftDirty = false;
   const activeTrip = getActiveTravelKit();
+  travelKitPanel.classList.toggle("is-first-trip", !activeTrip);
+  travelKitOpenPanel.hidden = !activeTrip;
+  travelKitRegionalDetails.open = Boolean(activeTrip);
+  travelKitPlanningDetails.open = Boolean(activeTrip);
   if (activeTrip) setTravelKitFormValues(activeTrip);
   else {
     travelKitForm.reset();
@@ -3381,6 +3389,10 @@ travelKitForm.addEventListener("submit", async (event) => {
     : [...travelKitStore.trips, savedTrip];
   if (!persistTravelKitStore({ activeId: id, trips })) return;
   activeTravelKitId = id;
+  travelKitPanel.classList.toggle("is-first-trip", false);
+  travelKitOpenPanel.hidden = false;
+  travelKitRegionalDetails.open = true;
+  travelKitPlanningDetails.open = true;
   travelKitDraftChecklist = [];
   travelKitDraftDirty = false;
   renderTravelKitSelector();
@@ -3656,6 +3668,11 @@ document.querySelector("#closeSharedTrip").addEventListener("click", () => {
 
 travelKitStore = loadSavedTravelKitStore();
 activeTravelKitId = travelKitStore.activeId;
+const initialActiveTravelKit = getActiveTravelKit();
+travelKitPanel.classList.toggle("is-first-trip", !initialActiveTravelKit);
+travelKitOpenPanel.hidden = !initialActiveTravelKit;
+travelKitRegionalDetails.open = Boolean(initialActiveTravelKit);
+travelKitPlanningDetails.open = Boolean(initialActiveTravelKit);
 renderTravelKitSelector();
 if (activeTravelKitId) {
   const activeTrip = getActiveTravelKit();
