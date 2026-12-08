@@ -1854,17 +1854,142 @@ const travelDestinationProfiles = [
   { terms: ["paris", "france"], timeZone: "Europe/Paris", currency: "EUR", label: "France" },
   { terms: ["new york"], timeZone: "America/New_York", currency: "USD", label: "New York" },
   { terms: ["los angeles", "san francisco"], timeZone: "America/Los_Angeles", currency: "USD", label: "California" },
-  { terms: ["united states", "usa", "america"], timeZone: "America/New_York", currency: "USD", label: "United States" },
-  { terms: ["sydney", "australia"], timeZone: "Australia/Sydney", currency: "AUD", label: "Australia" },
+  { terms: ["united states", "usa", "america"], timeZone: null, currency: "USD", label: "United States" },
+  { terms: ["sydney"], timeZone: "Australia/Sydney", currency: "AUD", label: "Sydney, Australia" },
+  { terms: ["melbourne", "canberra"], timeZone: "Australia/Melbourne", currency: "AUD", label: "Australia" },
+  { terms: ["australia"], timeZone: null, currency: "AUD", label: "Australia" },
   { terms: ["auckland", "new zealand"], timeZone: "Pacific/Auckland", currency: "NZD", label: "New Zealand" },
+  { terms: ["toronto", "montreal", "ottawa"], timeZone: "America/Toronto", currency: "CAD", label: "Canada" },
+  { terms: ["vancouver"], timeZone: "America/Vancouver", currency: "CAD", label: "Canada" },
+  { terms: ["canada"], timeZone: null, currency: "CAD", label: "Canada" },
   { terms: ["johannesburg", "south africa"], timeZone: "Africa/Johannesburg", currency: null, label: "South Africa" },
-  { terms: ["são paulo", "sao paulo", "brazil"], timeZone: "America/Sao_Paulo", currency: null, label: "Brazil" },
+  { terms: ["são paulo", "sao paulo"], timeZone: "America/Sao_Paulo", currency: null, label: "São Paulo, Brazil" },
+  { terms: ["brazil"], timeZone: null, currency: null, label: "Brazil" },
+  { terms: ["beijing", "shanghai", "china"], timeZone: "Asia/Shanghai", currency: "CNY", label: "China" },
+  { terms: ["berlin", "germany"], timeZone: "Europe/Berlin", currency: "EUR", label: "Germany" },
+  { terms: ["rome", "italy"], timeZone: "Europe/Rome", currency: "EUR", label: "Italy" },
+  { terms: ["madrid", "spain"], timeZone: "Europe/Madrid", currency: "EUR", label: "Spain" },
+  { terms: ["amsterdam", "netherlands"], timeZone: "Europe/Amsterdam", currency: "EUR", label: "Netherlands" },
+  { terms: ["zurich", "switzerland"], timeZone: "Europe/Zurich", currency: "CHF", label: "Switzerland" },
+  { terms: ["dublin", "ireland"], timeZone: "Europe/Dublin", currency: "EUR", label: "Ireland" },
+  { terms: ["lisbon", "portugal"], timeZone: "Europe/Lisbon", currency: "EUR", label: "Portugal" },
+  { terms: ["south korea", "seoul"], timeZone: "Asia/Seoul", currency: null, label: "South Korea" },
+  { terms: ["thailand", "bangkok"], timeZone: "Asia/Bangkok", currency: null, label: "Thailand" },
+  { terms: ["vietnam", "ho chi minh", "hanoi"], timeZone: "Asia/Ho_Chi_Minh", currency: null, label: "Vietnam" },
+  { terms: ["taiwan", "taipei"], timeZone: "Asia/Taipei", currency: null, label: "Taiwan" },
+  { terms: ["malaysia", "kuala lumpur"], timeZone: "Asia/Kuala_Lumpur", currency: null, label: "Malaysia" },
 ];
+
+const travelCountrySuggestions = [
+  "Australia", "Brazil", "Canada", "China", "France", "Germany", "India", "Indonesia",
+  "Ireland", "Italy", "Japan", "Malaysia", "Mexico", "Netherlands", "New Zealand", "Philippines",
+  "Portugal",
+  "Singapore", "South Africa", "South Korea", "Spain", "Switzerland", "Taiwan", "Thailand",
+  "United Arab Emirates", "United Kingdom", "United States", "Vietnam"
+];
+
+// Philippine province names follow the PSA Philippine Standard Geographic Code (PSGC).
+// Metro Manila is included as a region choice because NCR has no provinces.
+const philippineRegionSuggestions = [
+  "Abra", "Agusan del Norte", "Agusan del Sur", "Aklan", "Albay", "Antique", "Apayao",
+  "Aurora", "Basilan", "Bataan", "Batanes", "Batangas", "Benguet", "Biliran", "Bohol",
+  "Bukidnon", "Bulacan", "Cagayan", "Camarines Norte", "Camarines Sur", "Camiguin",
+  "Capiz", "Catanduanes", "Cavite", "Cebu", "Cotabato", "Davao de Oro", "Davao del Norte",
+  "Davao del Sur", "Davao Occidental", "Davao Oriental", "Dinagat Islands", "Eastern Samar",
+  "Guimaras", "Ifugao", "Ilocos Norte", "Ilocos Sur", "Iloilo", "Isabela", "Kalinga",
+  "La Union", "Laguna", "Lanao del Norte", "Lanao del Sur", "Leyte", "Maguindanao del Norte",
+  "Maguindanao del Sur", "Marinduque", "Masbate", "Misamis Occidental", "Misamis Oriental",
+  "Mountain Province", "Negros Occidental", "Negros Oriental", "Northern Samar", "Nueva Ecija",
+  "Nueva Vizcaya", "Occidental Mindoro", "Oriental Mindoro", "Palawan", "Pampanga", "Pangasinan",
+  "Quezon", "Quirino", "Rizal", "Romblon", "Samar", "Sarangani", "Siquijor", "Sorsogon",
+  "South Cotabato", "Southern Leyte", "Sulu", "Surigao del Norte", "Surigao del Sur",
+  "Tarlac", "Tawi-Tawi", "Zambales", "Zamboanga del Norte", "Zamboanga del Sur",
+  "Zamboanga Sibugay", "Metro Manila (NCR)"
+];
+
+const philippinesRegionList = document.querySelector("#travelKitPhilippineProvinces");
+philippineRegionSuggestions.forEach((name) => {
+  const option = document.createElement("option");
+  option.value = name;
+  philippinesRegionList.append(option);
+});
+
+function normalizeTravelLocationPart(value) {
+  return String(value || "").trim().toLocaleLowerCase().replace(/\s+/g, " ");
+}
+
+function getTravelKitLocationParts(destination, savedCountry, savedRegion) {
+  const parts = String(destination || "").split(",").map((part) => part.trim()).filter(Boolean);
+  if (typeof savedCountry === "string" || typeof savedRegion === "string") {
+    const country = typeof savedCountry === "string" ? savedCountry.trim() : "";
+    const region = typeof savedRegion === "string" ? savedRegion.trim() : "";
+    if (!country && !region) return { city: String(destination || "").trim(), region: "", country: "" };
+    const cityParts = [...parts];
+    if (country && normalizeTravelLocationPart(cityParts.at(-1)) === normalizeTravelLocationPart(country)) {
+      cityParts.pop();
+    }
+    if (region && normalizeTravelLocationPart(cityParts.at(-1)) === normalizeTravelLocationPart(region)) {
+      cityParts.pop();
+    }
+    return { city: cityParts.join(", "), region, country };
+  }
+  if (parts.length < 2) return { city: String(destination || "").trim(), region: "", country: "" };
+  const lastPart = normalizeTravelLocationPart(parts[parts.length - 1]);
+  const aliases = new Map([
+    ["uk", "United Kingdom"], ["u.k.", "United Kingdom"], ["great britain", "United Kingdom"],
+    ["usa", "United States"], ["u.s.a.", "United States"], ["us", "United States"],
+    ["uae", "United Arab Emirates"], ["u.a.e.", "United Arab Emirates"], ["ph", "Philippines"]
+  ]);
+  const country = travelCountrySuggestions.find((name) => normalizeTravelLocationPart(name) === lastPart)
+    || aliases.get(lastPart);
+  if (!country) {
+    return { city: String(destination || "").trim(), region: "", country: "" };
+  }
+  const locationParts = parts.slice(0, -1);
+  if (locationParts.length >= 2) {
+    return {
+      city: locationParts.slice(0, -1).join(", "),
+      region: locationParts[locationParts.length - 1],
+      country
+    };
+  }
+  return { city: locationParts[0] || "", region: "", country };
+}
+
+function getTravelKitDestinationText() {
+  const cityParts = document.querySelector("#travelKitDestination").value
+    .split(",").map((part) => part.trim()).filter(Boolean);
+  const region = document.querySelector("#travelKitRegion").value.trim();
+  const country = document.querySelector("#travelKitCountry").value.trim();
+  if (country && normalizeTravelLocationPart(cityParts.at(-1)) === normalizeTravelLocationPart(country)) {
+    cityParts.pop();
+  }
+  if (region && normalizeTravelLocationPart(cityParts.at(-1)) === normalizeTravelLocationPart(region)) {
+    cityParts.pop();
+  }
+  const destinationParts = [cityParts.join(", "), region, country].filter(Boolean);
+  return destinationParts.join(", ");
+}
+
+function updateTravelRegionSuggestions() {
+  const country = normalizeTravelLocationPart(document.querySelector("#travelKitCountry").value);
+  const region = document.querySelector("#travelKitRegion");
+  const hint = document.querySelector("#travelKitRegionHint");
+  if (country === "philippines" || country === "ph") {
+    region.setAttribute("list", "travelKitPhilippineProvinces");
+    hint.textContent = "Choose a province or Metro Manila (NCR), or type a city/region.";
+  } else {
+    region.removeAttribute("list");
+    hint.textContent = "Optional. Enter a state, province, or region if it helps identify your destination.";
+  }
+}
 
 function getTravelKitFormValues() {
   return {
     name: document.querySelector("#travelKitName").value,
-    destination: document.querySelector("#travelKitDestination").value,
+    destination: getTravelKitDestinationText(),
+    destinationCountry: document.querySelector("#travelKitCountry").value.trim(),
+    destinationRegion: document.querySelector("#travelKitRegion").value.trim(),
     homeCurrency: document.querySelector("#travelKitHomeCurrency").value,
     destinationCurrency: document.querySelector("#travelKitDestinationCurrency").value,
     timeZone: document.querySelector("#travelKitTimeZone").value,
@@ -1940,20 +2065,30 @@ function restoreTravelKitDraft() {
   try {
     const draft = JSON.parse(localStorage.getItem(getTravelKitDraftStorageKey()) || "null");
     if (!draft || draft.version !== 1 || (draft.tripId || null) !== (activeTravelKitId || null)) return false;
-    const allowedFields = ["name", "destination", "homeCurrency", "destinationCurrency", "timeZone", "startDate", "endDate", "qrNote"];
-    if (!draft.values || allowedFields.some((field) => typeof draft.values[field] !== "string")) return false;
+    const allowedFields = ["name", "destination", "destinationCountry", "destinationRegion", "homeCurrency", "destinationCurrency", "timeZone", "startDate", "endDate", "qrNote"];
+    if (!draft.values || allowedFields.some((field) =>
+      field !== "destinationCountry" && field !== "destinationRegion" && typeof draft.values[field] !== "string"
+    )) return false;
+    const draftValues = {
+      ...draft.values,
+      destinationCountry: typeof draft.values.destinationCountry === "string" ? draft.values.destinationCountry : "",
+      destinationRegion: typeof draft.values.destinationRegion === "string" ? draft.values.destinationRegion : ""
+    };
     if (
-      draft.values.name.length > 50
-      || draft.values.destination.length > 80
-      || draft.values.qrNote.length > 500
+      draftValues.name.length > 50
+      || draftValues.destination.length > 80
+      || draftValues.destinationCountry.length > 60
+      || draftValues.destinationRegion.length > 60
+      || draftValues.qrNote.length > 500
       || !Array.isArray(draft.checklist)
     ) return false;
     const activeTrip = getActiveTravelKit();
     const defaults = activeTrip || {
       name: "", destination: "", homeCurrency: "USD", destinationCurrency: "USD",
-      timeZone: "Asia/Tokyo", startDate: "", endDate: "", qrNote: ""
+      destinationCountry: "", destinationRegion: "", timeZone: "Asia/Tokyo",
+      startDate: "", endDate: "", qrNote: ""
     };
-    setTravelKitFormValues({ ...defaults, ...draft.values });
+    setTravelKitFormValues({ ...defaults, ...draftValues });
     travelKitDraftChecklist = activeTrip ? [] : validateTravelChecklist(draft.checklist);
     travelKitDraftDirty = !activeTrip;
     travelKitDraftSaveState = "saved";
@@ -1974,14 +2109,11 @@ function inferTravelDestination(destination) {
 }
 
 function updateTravelPlanningSuggestion() {
-  const destination = document.querySelector("#travelKitDestination").value;
+  const destination = getTravelKitDestinationText();
   const profile = inferTravelDestination(destination);
   const homeCurrency = document.querySelector("#travelKitHomeCurrency").value;
-  const destinationCurrency = profile?.currency
-    ? profile.currency
-    : document.querySelector("#travelKitDestinationCurrency").value;
   activeTravelPlanningSuggestion = profile
-    ? { timeZone: profile.timeZone, destinationCurrency, profile }
+    ? { timeZone: profile.timeZone, destinationCurrency: profile.currency, profile }
     : null;
 
   if (!profile) {
@@ -1989,10 +2121,9 @@ function updateTravelPlanningSuggestion() {
     return;
   }
 
-  const parts = [
-    `Likely destination: ${profile.label}.`,
-    `Suggested time zone: ${profile.timeZone}.`
-  ];
+  const parts = [`Likely destination: ${profile.label}.`];
+  if (profile.timeZone) parts.push(`Suggested time zone: ${profile.timeZone}.`);
+  else parts.push("Choose the destination time zone manually for this country or region.");
   if (profile.currency) parts.push(`Suggested destination currency: ${profile.currency}.`);
   const selectedDestinationCurrency = document.querySelector("#travelKitDestinationCurrency").value;
   if (homeCurrency === selectedDestinationCurrency) {
@@ -2005,34 +2136,47 @@ function updateTravelPlanningSuggestion() {
 
 applyTravelPlanningSuggestion.addEventListener("click", () => {
   if (!activeTravelPlanningSuggestion) return;
-  document.querySelector("#travelKitTimeZone").value =
-    activeTravelPlanningSuggestion.timeZone;
+  if (activeTravelPlanningSuggestion.timeZone) {
+    document.querySelector("#travelKitTimeZone").value = activeTravelPlanningSuggestion.timeZone;
+  }
   if (activeTravelPlanningSuggestion.destinationCurrency) {
     document.querySelector("#travelKitDestinationCurrency").value =
       activeTravelPlanningSuggestion.destinationCurrency;
   }
-  const destinationName = document.querySelector("#travelKitDestination").value.trim();
+  const destinationName = getTravelKitDestinationText().trim() || activeTravelPlanningSuggestion.profile.label;
   if (!document.querySelector("#travelKitName").value.trim()) {
     document.querySelector("#travelKitName").value =
       `${destinationName.split(",")[0]} trip`.slice(0, 50);
   }
   if (!document.querySelector("#travelEventTitle").value.trim()) {
     document.querySelector("#travelEventTitle").value =
-      `Arrival in ${activeTravelPlanningSuggestion.profile.label}`;
+      `Arrival in ${destinationName}`.slice(0, 80);
   }
   if (!document.querySelector("#travelEventLocation").value.trim()) {
     document.querySelector("#travelEventLocation").value =
-      activeTravelPlanningSuggestion.profile.label;
+      destinationName.slice(0, 100);
   }
   travelPlanningSuggestionTitle.textContent = "Suggestions applied";
-  travelPlanningSuggestionText.textContent =
-    "Time zone and destination currency are filled. Add a date/time for the suggested arrival event.";
+  const appliedSuggestions = [];
+  if (activeTravelPlanningSuggestion.timeZone) appliedSuggestions.push("time zone");
+  if (activeTravelPlanningSuggestion.destinationCurrency) appliedSuggestions.push("destination currency");
+  travelPlanningSuggestionText.textContent = appliedSuggestions.length
+    ? `Suggested ${appliedSuggestions.join(" and ")} applied. Add a date/time for the suggested arrival event.`
+    : "No automatic time zone or currency suggestion is available for this country. You can select both manually.";
   handleTravelKitFormChange();
 });
 
 function setTravelKitFormValues(kit) {
   document.querySelector("#travelKitName").value = kit.name;
-  document.querySelector("#travelKitDestination").value = kit.destination;
+  const savedLocationParts = getTravelKitLocationParts(
+    kit.destination,
+    kit.destinationCountry,
+    kit.destinationRegion
+  );
+  document.querySelector("#travelKitDestination").value = savedLocationParts.city;
+  document.querySelector("#travelKitCountry").value = savedLocationParts.country;
+  document.querySelector("#travelKitRegion").value = savedLocationParts.region;
+  updateTravelRegionSuggestions();
   document.querySelector("#travelKitHomeCurrency").value = kit.homeCurrency;
   document.querySelector("#travelKitDestinationCurrency").value = kit.destinationCurrency;
   document.querySelector("#travelKitTimeZone").value = kit.timeZone;
@@ -5686,6 +5830,11 @@ function handleTravelKitFormChange() {
 travelKitForm.addEventListener("input", handleTravelKitFormChange);
 travelKitForm.addEventListener("change", handleTravelKitFormChange);
 document.querySelector("#travelKitDestination").addEventListener("input", updateTravelPlanningSuggestion);
+document.querySelector("#travelKitCountry").addEventListener("input", () => {
+  updateTravelRegionSuggestions();
+  updateTravelPlanningSuggestion();
+});
+document.querySelector("#travelKitRegion").addEventListener("input", updateTravelPlanningSuggestion);
 document.querySelector("#travelKitHomeCurrency").addEventListener("change", updateTravelPlanningSuggestion);
 document.querySelector("#travelKitDestinationCurrency").addEventListener("change", updateTravelPlanningSuggestion);
 document.querySelector("#travelKitStartDate").addEventListener("change", () => {
@@ -5786,6 +5935,23 @@ tripTodayOpenTimeline.addEventListener("click", () => {
 tripTodayOpenChecklist.addEventListener("click", () => {
   document.querySelector("#travelChecklist").scrollIntoView({ behavior: "smooth", block: "center" });
   travelChecklistItem.focus({ preventScroll: true });
+});
+tripReadiness.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-trip-brief-target]");
+  if (!button || !getActiveTravelKit()) return;
+
+  const destinations = {
+    dates: { element: document.querySelector("#travelKitStartDate"), panel: travelKitRegionalDetails },
+    packing: { element: travelChecklistItem, panel: travelKitPlanningDetails },
+    itinerary: { element: travelEventTitle, panel: travelKitPlanningDetails },
+    budget: { element: travelBudgetLimit, panel: travelKitPlanningDetails }
+  };
+  const destination = destinations[button.dataset.tripBriefTarget];
+  if (!destination?.element) return;
+
+  if (destination.panel) destination.panel.open = true;
+  destination.element.scrollIntoView({ behavior: "smooth", block: "center" });
+  destination.element.focus({ preventScroll: true });
 });
 tripPreflightDate.addEventListener("change", () => saveTripPreflightDate(tripPreflightDate.value));
 clearTripPreflightDateButton.addEventListener("click", () => saveTripPreflightDate(""));
@@ -6310,6 +6476,7 @@ if (activeTravelKitId) {
   if (activeTrip) setTravelKitFormValues(activeTrip);
 }
 restoreTravelKitDraft();
+updateTravelRegionSuggestions();
 updateTravelPlanningSuggestion();
 updateTripDateSummary();
 renderTravelChecklist();
@@ -6332,14 +6499,30 @@ function validateTravelKit(value) {
   const timeZones = new Set([
     "Asia/Tokyo",
     "Asia/Manila",
+    "Asia/Shanghai",
     "Asia/Singapore",
     "Asia/Dubai",
+    "Asia/Seoul",
+    "Asia/Bangkok",
+    "Asia/Ho_Chi_Minh",
+    "Asia/Taipei",
+    "Asia/Kuala_Lumpur",
     "Asia/Kolkata",
     "Europe/London",
     "Europe/Paris",
+    "Europe/Berlin",
+    "Europe/Rome",
+    "Europe/Madrid",
+    "Europe/Amsterdam",
+    "Europe/Zurich",
+    "Europe/Dublin",
+    "Europe/Lisbon",
     "America/New_York",
     "America/Los_Angeles",
+    "America/Toronto",
+    "America/Vancouver",
     "Australia/Sydney",
+    "Australia/Melbourne",
     "Pacific/Auckland",
     "Africa/Johannesburg",
     "America/Sao_Paulo"
@@ -6353,6 +6536,13 @@ function validateTravelKit(value) {
     || !value.destination.trim()
     || value.destination.trim().length > 80
   ) throw new Error("Enter a destination up to 80 characters.");
+  const legacyLocation = getTravelKitLocationParts(value.destination);
+  const destinationCountry = value.destinationCountry ?? legacyLocation.country;
+  const destinationRegion = value.destinationRegion ?? legacyLocation.region;
+  if (
+    typeof destinationCountry !== "string" || destinationCountry.length > 60
+    || typeof destinationRegion !== "string" || destinationRegion.length > 60
+  ) throw new Error("Keep the country and region under 60 characters each.");
   if (!currencyCodes.has(value.homeCurrency) || !currencyCodes.has(value.destinationCurrency)) {
     throw new Error("Choose supported currencies for your Travel Kit.");
   }
@@ -6382,6 +6572,8 @@ function validateTravelKit(value) {
   return {
     name: value.name.trim(),
     destination: value.destination.trim(),
+    destinationCountry: destinationCountry.trim(),
+    destinationRegion: destinationRegion.trim(),
     homeCurrency: value.homeCurrency,
     destinationCurrency: value.destinationCurrency,
     timeZone: value.timeZone,
