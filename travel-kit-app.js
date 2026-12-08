@@ -6536,9 +6536,9 @@ function validateTravelKit(value) {
     || !value.destination.trim()
     || value.destination.trim().length > 80
   ) throw new Error("Enter a destination up to 80 characters.");
-  const legacyLocation = getTravelKitLocationParts(value.destination);
-  const destinationCountry = value.destinationCountry ?? legacyLocation.country;
-  const destinationRegion = value.destinationRegion ?? legacyLocation.region;
+  // Preserve existing free-text destinations; only add structured parts when a user chooses them.
+  const destinationCountry = value.destinationCountry ?? "";
+  const destinationRegion = value.destinationRegion ?? "";
   if (
     typeof destinationCountry !== "string" || destinationCountry.length > 60
     || typeof destinationRegion !== "string" || destinationRegion.length > 60
