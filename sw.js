@@ -38,6 +38,12 @@ const APP_SHELL = [
   "/social-preview.svg"
 ];
 const TOOL_ASSETS = [
+  "/script.js",
+  "/travel-kit-app.js",
+  "/styles.css",
+  "/styles-home.css",
+  "/app-style-loader.js",
+  "/app-script-loader.js",
   "/tools-directory.js",
   "/itinerary-notes.js",
   "/calculator.js",

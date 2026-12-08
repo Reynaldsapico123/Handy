@@ -36,6 +36,12 @@ async function run() {
     await page.addInitScript(() => localStorage.setItem("handy-welcome-dismissed", "true"));
     await page.goto(`${origin}/#travelKit`, { waitUntil: "networkidle" });
     await page.waitForSelector("#travelKit.active");
+    const travelKitAssets = await page.evaluate(() =>
+      performance.getEntriesByType("resource")
+        .map((entry) => new URL(entry.name).pathname)
+    );
+    assert(travelKitAssets.includes("/travel-kit-app.js"), "The Travel Kit route should load its expanded app script.");
+    assert(travelKitAssets.includes("/styles.css"), "The Travel Kit route should load its full styling.");
 
     assert.equal(await page.locator("#travelKitEmpty").isVisible(), true);
     assert.match(await page.locator("#travelKitEmpty").innerText(), /name, destination, and dates/i);
@@ -52,7 +58,8 @@ async function run() {
     await page.waitForFunction(() => document.querySelector("#travelKitPlanningDetails")?.open === true);
     assert.equal(await page.locator("#travelKitEmpty").isVisible(), false);
     assert.equal(await page.locator("#travelChecklistList").isVisible(), true);
-    assert.match(await page.locator("#travelKitStatus").innerText(), /Test Weekend is saved/);
+    assert.match(await page.locator("#travelKitStatus").innerText(), /Saved just now on this device/);
+    assert.match(await page.locator("#travelKitSelector option:checked").innerText(), /Test Weekend/);
 
     await page.reload({ waitUntil: "networkidle" });
     await page.waitForSelector("#travelKit.active");

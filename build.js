@@ -227,7 +227,7 @@ for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
       .replace("node_modules/jsqr/dist/jsQR.js", "vendor/jsQR.js")
       .replace("node_modules/@supabase/supabase-js/dist/umd/supabase.js", "vendor/supabase.js");
     fs.writeFileSync(destination, html);
-  } else if (entry.name === "script.js") {
+  } else if (entry.name === "script.js" || entry.name === "travel-kit-app.js") {
     const contents = fs.readFileSync(source, "utf8")
       .replaceAll("node_modules/qrcode-generator/dist/qrcode.js", "vendor/qrcode.js")
       .replaceAll("node_modules/jsqr/dist/jsQR.js", "vendor/jsQR.js");

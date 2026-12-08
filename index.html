@@ -28,7 +28,7 @@
   <link rel="canonical" href="https://usehandy.online/">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="/manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css">
+  <script src="/app-style-loader.js"></script>
   <script src="/ad-loader.js" defer></script>
 </head>
 <body>
@@ -358,11 +358,43 @@
           <select id="travelKitSelector">
             <option value="">New trip</option>
           </select>
+          <label class="travel-kit-view-filter-label" for="travelKitViewFilter">Show
+            <select id="travelKitViewFilter">
+              <option value="active">Active trips</option>
+              <option value="completed">Completed trips</option>
+              <option value="all">All trips</option>
+            </select>
+          </label>
+          <span class="travel-kit-filter-status" id="travelKitFilterStatus" role="status" aria-live="polite"></span>
           <div class="travel-kit-manager-actions">
             <button type="button" class="travel-kit-clear" id="newTravelKit">New trip</button>
+            <button type="button" class="travel-kit-clear" id="newTravelKitFromTemplate">From template</button>
             <button type="button" class="travel-kit-clear" id="duplicateTravelKit" disabled>Duplicate</button>
+            <button type="button" class="travel-kit-clear" id="duplicateWithTemplate" disabled>Duplicate with template</button>
+            <button type="button" class="travel-kit-clear" id="completeTravelKit" disabled>Mark complete</button>
           </div>
         </div>
+        <section class="trip-setup-guide" id="tripSetupGuide" aria-live="polite" hidden>
+          <div class="trip-setup-guide-heading">
+            <div>
+              <p class="section-kicker">OPTIONAL TRIP PREP</p>
+              <h3 id="tripSetupGuideTitle">A few details can make your trip easier</h3>
+            </div>
+            <button type="button" class="trip-setup-guide-dismiss" id="tripSetupGuideDismiss">Dismiss</button>
+          </div>
+          <p class="trip-setup-guide-description" id="tripSetupGuideDescription">These are suggestions, not requirements. Your trip still works if you skip them.</p>
+          <ul class="trip-setup-reminders" id="tripSetupReminders"></ul>
+        </section>
+        <section class="travel-kit-quick-actions" id="travelKitQuickActions" aria-label="Quick trip actions" hidden>
+          <div>
+            <strong>Trip ready to share</strong>
+            <span>Send a trip summary or save a copy for offline access.</span>
+          </div>
+          <div class="travel-kit-quick-action-buttons">
+            <button type="button" id="quickShareTrip" disabled>Share full-trip snapshot</button>
+            <button type="button" id="quickPrintTrip" disabled>Print / Save PDF</button>
+          </div>
+        </section>
         <section class="trip-readiness" id="tripReadiness" aria-labelledby="tripReadinessTitle" hidden>
           <div class="trip-readiness-heading">
             <div>
@@ -391,13 +423,57 @@
             </div>
           </div>
         </section>
+        <section class="trip-today" id="tripToday" aria-labelledby="tripTodayTitle" hidden>
+          <div class="trip-today-heading">
+            <div>
+              <p class="section-kicker">TRIP PREP · TODAY</p>
+              <h3 id="tripTodayTitle">Your trip at a glance</h3>
+            </div>
+            <span id="tripTodayDate"></span>
+          </div>
+          <section class="trip-preflight" aria-labelledby="tripPreflightTitle">
+            <div class="trip-preflight-heading">
+              <div>
+                <h4 id="tripPreflightTitle">Pre-trip check-in</h4>
+                <p>Pick a day to review your plan on this device. This does not send a notification.</p>
+              </div>
+              <label for="tripPreflightDate">Review date
+                <input type="date" id="tripPreflightDate">
+              </label>
+              <button type="button" id="clearTripPreflightDate" hidden>Clear date</button>
+            </div>
+            <p class="trip-preflight-status" id="tripPreflightStatus" role="status" aria-live="polite"></p>
+            <ul class="trip-preflight-checklist" id="tripPreflightChecklist"></ul>
+          </section>
+          <div class="trip-today-grid">
+            <article class="trip-today-card trip-today-next">
+              <span class="trip-today-label">UP NEXT</span>
+              <strong id="tripTodayEventTitle">No upcoming event</strong>
+              <p id="tripTodayEventDetails"></p>
+              <button type="button" id="tripTodayOpenTimeline">Open timeline</button>
+            </article>
+            <article class="trip-today-card">
+              <span class="trip-today-label">STILL TO PACK</span>
+              <strong id="tripTodayPackingSummary">No packing items yet</strong>
+              <ul id="tripTodayPackingList"></ul>
+              <button type="button" id="tripTodayOpenChecklist">Open full checklist</button>
+            </article>
+            <article class="trip-today-card">
+              <span class="trip-today-label">TRIP NOTE</span>
+              <p id="tripTodayNote"></p>
+            </article>
+          </div>
+        </section>
         <section class="arrival-mode" id="arrivalMode" aria-labelledby="arrivalModeTitle" hidden>
           <div class="arrival-mode-heading">
             <div>
               <p class="section-kicker">YOUR TRAVEL-DAY VIEW</p>
               <h3 id="arrivalModeTitle">Arrival Mode</h3>
             </div>
-            <span>Saved on this device · works offline</span>
+            <div class="arrival-mode-heading-actions">
+              <span>Saved on this device · works offline</span>
+              <button type="button" id="arrivalModeClose">Close</button>
+            </div>
           </div>
           <div class="arrival-mode-overview">
             <article class="arrival-mode-card">
@@ -409,10 +485,18 @@
             <article class="arrival-mode-card">
               <span>UP NEXT</span>
               <strong id="arrivalModeNextEvent"></strong>
-              <p id="arrivalModeEventDetails"></p>
+              <div class="arrival-mode-event-facts">
+                <p><span>WHEN</span><strong id="arrivalModeEventWhen"></strong></p>
+                <p id="arrivalModeLocationRow" hidden><span>WHERE</span><strong id="arrivalModeEventLocation"></strong></p>
+                <p id="arrivalModeEventNoteRow" hidden><span>NOTE</span><strong id="arrivalModeEventNote"></strong></p>
+              </div>
+              <p id="arrivalModeEventDetails" hidden></p>
+              <button type="button" class="arrival-mode-copy-location" id="arrivalModeCopyLocation" hidden>Copy address</button>
               <a id="arrivalModeDirections" class="arrival-mode-directions" target="_blank" rel="noopener noreferrer" hidden>
                 Get directions
               </a>
+              <button type="button" class="arrival-mode-edit-event" id="arrivalModeEditNextEvent" hidden>Edit next event</button>
+              <button type="button" class="arrival-mode-share-card" id="arrivalModeShareCard">Share arrival card</button>
             </article>
           </div>
           <div class="arrival-mode-details">
@@ -566,7 +650,19 @@
           <div class="travel-checklist" id="travelChecklist">
             <div class="travel-checklist-heading">
               <h3>Trip checklist</h3>
+            </div>
+            <div class="travel-checklist-progress">
+              <progress id="travelChecklistProgressBar" max="100" value="0" aria-label="Packing progress"></progress>
               <span id="travelChecklistProgress" role="status" aria-live="polite">0 of 0 complete</span>
+            </div>
+            <div class="travel-checklist-view-tools">
+              <span id="travelChecklistRemaining" aria-live="polite">No items left to pack</span>
+              <button type="button" id="travelChecklistEssentialsFirst" aria-pressed="false">Essentials first</button>
+            </div>
+            <div class="travel-checklist-add">
+              <label class="sr-only" for="travelChecklistItem">Add a packing item</label>
+              <input id="travelChecklistItem" type="text" maxlength="80" placeholder="Add a packing item" enterkeyhint="done">
+              <button type="button" id="addTravelChecklistItem">Add item</button>
             </div>
             <button type="button" class="travel-checklist-reset" id="resetTravelChecklist" disabled>Reset checklist</button>
             <div class="travel-checklist-templates" aria-label="Add a checklist template">
@@ -577,20 +673,23 @@
               <button type="button" data-checklist-template="beach">Add beach</button>
               <button type="button" data-checklist-template="international">Add international</button>
             </div>
+            <div class="personal-packing-template-actions">
+              <button type="button" id="savePackingTemplate" disabled>Save current list as template</button>
+              <button type="button" id="managePackingTemplates">My packing templates</button>
+            </div>
             <div class="travel-checklist-actions">
               <button type="button" id="markTravelChecklistComplete" disabled>Mark all packed</button>
               <button type="button" id="clearTravelChecklistComplete" disabled>Clear packed</button>
               <button type="button" id="copyTravelChecklist" disabled>Copy checklist</button>
             </div>
-            <div class="travel-checklist-add">
-              <label class="sr-only" for="travelChecklistItem">Custom checklist item</label>
-              <input id="travelChecklistItem" type="text" maxlength="80" placeholder="Add a custom item" enterkeyhint="done">
-              <button type="button" id="addTravelChecklistItem">Add</button>
-            </div>
             <ul class="travel-checklist-list" id="travelChecklistList"></ul>
             <p class="travel-checklist-status" id="travelChecklistStatus" role="status" aria-live="polite">
               Add checklist items now; they’ll be saved with the trip when you save it.
             </p>
+            <div class="travel-checklist-feedback">
+              <span>Help us improve the mobile checklist. Feedback is optional and never sent automatically.</span>
+              <button type="button" id="packingChecklistFeedback">Share feedback</button>
+            </div>
           </div>
           <div class="travel-itinerary" id="travelItinerary">
             <div class="travel-itinerary-heading">
@@ -615,7 +714,10 @@
                 Notes
                 <input id="travelEventNotes" type="text" maxlength="200" placeholder="Terminal, booking, or reminder" enterkeyhint="done">
               </label>
-              <button type="button" id="addTravelEvent">Add event</button>
+              <div class="travel-event-form-actions">
+                <button type="button" id="addTravelEvent">Add event</button>
+                <button type="button" class="travel-event-cancel" id="cancelTravelEventEdit" hidden>Cancel edit</button>
+              </div>
             </div>
             <ol class="travel-timeline" id="travelTimeline"></ol>
           </div>
@@ -698,43 +800,68 @@
             <button type="button" id="mobileTravelSave">Save trip</button>
           </div>
           <p class="travel-kit-status" id="travelKitStatus" role="status" aria-live="polite"></p>
-          <p class="travel-kit-status" id="travelKitCloudStatus" role="status" aria-live="polite">
-            Trips are kept separate per account and while signed out. Open Account to sync the signed-in account’s trips.
+          <p class="travel-kit-status" id="travelKitCloudStatus" data-sync-state="device" role="status" aria-live="polite">
+            Saved on this device. Open Account to sync the signed-in account’s trips or download a backup.
           </p>
+          <p class="travel-kit-recovery-note">
+            Local trips may be removed if you clear this browser’s site data. Save a trip before backing it up, or sync your account to use trips on another device.
+            <span class="travel-kit-recovery-actions">
+              <button type="button" class="travel-kit-backup-link" id="openTravelKitAccount">Account &amp; sync</button>
+              <button type="button" class="travel-kit-backup-link" id="openTravelKitBackup">Backup &amp; restore</button>
+            </span>
+          </p>
+          <section class="saved-arrival-offline-summary" id="savedArrivalOfflineSummary" aria-label="Saved offline arrival card" hidden>
+            <div>
+              <p class="section-kicker">SAVED OFFLINE ARRIVAL CARD</p>
+              <strong id="savedArrivalOfflineTitle"></strong>
+              <p id="savedArrivalOfflineMeta"></p>
+              <p class="saved-arrival-offline-readiness" id="savedArrivalOfflineReadiness" role="status" aria-live="polite"></p>
+            </div>
+            <div class="saved-arrival-offline-actions">
+              <button type="button" class="travel-kit-backup-link" id="checkSavedArrivalOfflineReadiness">Check readiness</button>
+              <button type="button" class="travel-kit-backup-link" id="openSavedArrivalCardFromKit">Open saved card</button>
+              <button type="button" class="travel-kit-backup-link" id="removeSavedArrivalCardFromKit">Remove</button>
+            </div>
+          </section>
         </form>
         <div class="travel-kit-open">
           <h3>Open with your trip details</h3>
+          <p class="travel-share-link-description"><strong>Full-trip snapshot</strong> · Anyone with the link can view a fixed copy of your trip. It does not expire or support revocation. It includes the trip note, checklist and budget totals, and up to 10 timeline events; private day/activity notes are excluded.</p>
           <div class="travel-kit-actions">
             <button type="button" data-travel-action="currency" disabled>Currency exchange</button>
             <button type="button" data-travel-action="clock" disabled>Destination time</button>
             <button type="button" data-travel-action="units" disabled>Travel units</button>
             <button type="button" data-travel-action="qr" disabled>Create trip QR</button>
-            <button type="button" id="copySharedTrip" disabled>Copy trip link</button>
-            <button type="button" id="shareSharedTrip" disabled>Share trip summary</button>
-            <button type="button" id="qrSharedTrip" disabled>Create share QR</button>
+            <button type="button" id="copySharedTrip" disabled>Copy full-trip snapshot</button>
+            <button type="button" id="shareSharedTrip" disabled>Share full-trip snapshot</button>
+            <button type="button" id="qrSharedTrip" disabled>Create full-trip snapshot QR</button>
             <button type="button" id="printSharedTrip" disabled>Print / Save PDF</button>
           </div>
           <label class="travel-print-notes-option" for="printTripNotes">
             <input id="printTripNotes" type="checkbox" disabled>
             Include trip, timeline, and itinerary notes in print (off by default)
           </label>
+          <button type="button" class="travel-share-preview-trigger" id="previewTripShare" disabled>
+            Preview what others will see
+          </button>
           <div class="travel-secure-share">
-            <label for="secureTripExpiry">Revocable link expiry</label>
+            <label for="secureTripExpiry">Revocable full-trip link · expires after</label>
             <select id="secureTripExpiry" disabled>
               <option value="1">1 day</option>
               <option value="7" selected>7 days</option>
               <option value="30">30 days</option>
-              <option value="never">Never</option>
+              <option value="never">Never (Premium)</option>
             </select>
-            <button type="button" id="createSecureTripLink" disabled>Create revocable link</button>
+            <button type="button" id="createSecureTripLink" disabled>Create revocable full-trip link</button>
             <button type="button" id="revokeSecureTripLink" disabled>Revoke link</button>
           </div>
+          <p class="travel-share-link-description" id="secureTripLinkSummary">Requires the trip owner to sign in; recipients do not need an account. You can revoke the link. Private day/activity notes stay excluded unless you opt in below.</p>
           <label class="travel-share-notes-option" for="shareActivityNotes">
             <input id="shareActivityNotes" type="checkbox" disabled>
             Include day and activity notes in this link (off by default)
           </label>
           <div class="travel-secure-link-row" id="secureTripLinkRow" hidden>
-            <label for="secureTripLinkUrl">Your revocable trip link</label>
+            <label for="secureTripLinkUrl">Your revocable full-trip link</label>
             <div>
               <input id="secureTripLinkUrl" type="url" readonly>
               <button type="button" id="copySecureTripLink">Copy link</button>
@@ -747,12 +874,116 @@
       </div>
     </section>
 
+    <dialog class="travel-share-preview" id="travelSharePreview" aria-labelledby="travelSharePreviewTitle">
+      <div class="travel-share-preview-heading">
+        <div>
+          <p class="section-kicker">PRIVATE PREVIEW · NOTHING SENT</p>
+          <h2 id="travelSharePreviewTitle">What people can see</h2>
+        </div>
+        <button type="button" class="travel-share-preview-close" id="closeTravelSharePreview" aria-label="Close preview">×</button>
+      </div>
+      <p class="travel-share-preview-intro" id="travelSharePreviewIntro">Review these details before sharing. Anyone who receives a link can view its contents.</p>
+      <section class="travel-share-arrival-preview" aria-labelledby="tripPreviewArrivalHeading">
+        <div>
+          <p class="section-kicker">SHARED ARRIVAL CARD</p>
+          <h3 id="tripPreviewArrivalHeading">A quick view for travel day</h3>
+        </div>
+        <dl>
+          <div><dt>Destination</dt><dd id="tripPreviewArrivalDestination"></dd></div>
+          <div><dt>Destination time</dt><dd id="tripPreviewArrivalTime"></dd></div>
+          <div><dt>Up next</dt><dd id="tripPreviewArrivalEvent"></dd></div>
+          <div><dt>Event details</dt><dd id="tripPreviewArrivalDetails"></dd></div>
+          <div id="tripPreviewArrivalLocationRow"><dt>Address / location</dt><dd id="tripPreviewArrivalLocation"></dd></div>
+          <div id="tripPreviewArrivalNoteRow"><dt>Trip note</dt><dd id="tripPreviewArrivalNote"></dd></div>
+        </dl>
+        <p class="travel-share-arrival-privacy" id="tripPreviewArrivalPrivacy"></p>
+      </section>
+      <dl class="travel-share-preview-fields">
+        <div><dt>Trip</dt><dd id="tripPreviewName"></dd></div>
+        <div><dt>Destination</dt><dd id="tripPreviewDestination"></dd></div>
+        <div><dt>Dates</dt><dd id="tripPreviewDates"></dd></div>
+        <div><dt>Destination time</dt><dd id="tripPreviewTimeZone"></dd></div>
+        <div><dt>Currencies</dt><dd id="tripPreviewCurrencies"></dd></div>
+        <div><dt>Packing progress</dt><dd id="tripPreviewChecklist"></dd></div>
+        <div><dt>Budget summary</dt><dd id="tripPreviewBudget"></dd></div>
+      </dl>
+      <section class="travel-share-preview-section" id="tripPreviewTimelineSection" aria-labelledby="tripPreviewTimelineHeading">
+        <h3 id="tripPreviewTimelineHeading">Timeline (up to 10 events)</h3>
+        <ol id="tripPreviewTimeline"></ol>
+      </section>
+      <section class="travel-share-preview-section" id="tripPreviewQrNoteSection" hidden>
+        <h3>Trip note included in the summary link</h3>
+        <p id="tripPreviewQrNote"></p>
+      </section>
+      <section class="travel-share-preview-section" aria-labelledby="tripPreviewDaysHeading">
+        <h3 id="tripPreviewDaysHeading">Itinerary days and activities</h3>
+        <ol id="tripPreviewDays"></ol>
+      </section>
+      <section class="travel-share-preview-policy" aria-labelledby="tripPreviewLinkTypesHeading">
+        <h3 id="tripPreviewLinkTypesHeading">Link and notes</h3>
+        <p id="tripPreviewExpiry"></p>
+        <p id="tripPreviewNotesPolicy"></p>
+      </section>
+      <div class="travel-share-preview-footer">
+        <span>Preview stays on this device. No link is created or sent.</span>
+        <button type="button" id="shareArrivalCardFromPreview" hidden>Share arrival card</button>
+        <button type="button" id="closeTravelSharePreviewFooter">Done</button>
+      </div>
+    </dialog>
+
     <section class="shared-trip-view" id="sharedTripView" hidden>
       <div class="shared-trip-card">
         <p class="section-kicker">READ-ONLY TRIP SUMMARY</p>
         <h2 id="sharedTripName"></h2>
         <p id="sharedTripDestination"></p>
         <p id="sharedTripDates"></p>
+        <p class="shared-trip-freshness" id="sharedTripFreshness" role="status" aria-live="polite"></p>
+        <article class="shared-arrival-card" id="sharedArrivalCard" aria-labelledby="sharedArrivalHeading" hidden>
+          <p class="section-kicker">ARRIVAL CARD</p>
+          <h3 id="sharedArrivalHeading">Your next trip detail</h3>
+          <dl>
+            <div><dt>Destination</dt><dd id="sharedArrivalDestination"></dd></div>
+            <div><dt>Destination time</dt><dd id="sharedArrivalTime"></dd></div>
+            <div><dt>Up next</dt><dd id="sharedArrivalEvent"></dd></div>
+            <div><dt>Event details</dt><dd id="sharedArrivalDetails"></dd></div>
+            <div id="sharedArrivalLocationRow"><dt>Address / location</dt><dd id="sharedArrivalLocation"></dd></div>
+            <div id="sharedArrivalNoteRow"><dt>Trip note</dt><dd id="sharedArrivalNote"></dd></div>
+          </dl>
+          <a id="sharedArrivalDirections" target="_blank" rel="noopener noreferrer" hidden>Get directions</a>
+          <button type="button" class="shared-arrival-edit-offline" id="editSavedArrivalCard" hidden>Edit this offline card</button>
+          <p class="shared-arrival-local-edit-status" id="sharedArrivalLocalEditStatus" hidden>Local-only edits · not shared with the trip owner</p>
+          <p class="shared-arrival-local-edit-status" id="sharedArrivalOfflinePrivacyStatus" hidden>Trip note excluded from this offline copy.</p>
+          <div class="shared-arrival-offline-actions">
+            <button type="button" id="saveSharedArrivalOffline">Save card offline</button>
+            <button type="button" id="openSavedArrivalOffline" hidden>Open saved copy</button>
+            <button type="button" id="checkSavedArrivalUpdates" hidden>Check for updates</button>
+            <button type="button" id="replaceSavedArrivalOffline" hidden>Update saved copy</button>
+          </div>
+          <p class="shared-arrival-offline-status" id="sharedArrivalOfflineStatus" role="status" aria-live="polite"></p>
+          <p class="shared-arrival-offline-readiness" id="sharedArrivalOfflineReadiness" role="status" aria-live="polite"></p>
+          <section class="shared-arrival-update-review" id="sharedArrivalUpdateReview" aria-labelledby="sharedArrivalUpdateReviewTitle" hidden>
+            <h4 id="sharedArrivalUpdateReviewTitle">New details from the trip owner</h4>
+            <p>Compare the saved offline card with the live version. Nothing changes until you choose Update saved copy.</p>
+            <div class="shared-arrival-update-comparison">
+              <div class="shared-arrival-update-row" id="arrivalUpdateDestinationRow"><strong>Destination</strong><div><span>Saved</span><b id="arrivalUpdateSavedDestination"></b></div><div><span>Live</span><b id="arrivalUpdateLiveDestination"></b></div></div>
+              <div class="shared-arrival-update-row" id="arrivalUpdateDatesRow"><strong>Dates</strong><div><span>Saved</span><b id="arrivalUpdateSavedDates"></b></div><div><span>Live</span><b id="arrivalUpdateLiveDates"></b></div></div>
+              <div class="shared-arrival-update-row" id="arrivalUpdateTimeZoneRow"><strong>Destination time</strong><div><span>Saved</span><b id="arrivalUpdateSavedTimeZone"></b></div><div><span>Live</span><b id="arrivalUpdateLiveTimeZone"></b></div></div>
+              <div class="shared-arrival-update-row" id="arrivalUpdateEventRow"><strong>Next event</strong><div><span>Saved</span><b id="arrivalUpdateSavedEvent"></b></div><div><span>Live</span><b id="arrivalUpdateLiveEvent"></b></div></div>
+              <div class="shared-arrival-update-row" id="arrivalUpdateAddressRow"><strong>Address / location</strong><div><span>Saved</span><b id="arrivalUpdateSavedAddress"></b></div><div><span>Live</span><b id="arrivalUpdateLiveAddress"></b></div></div>
+              <div class="shared-arrival-update-row" id="arrivalUpdateNoteRow"><strong>Trip note</strong><div><span>Saved</span><b id="arrivalUpdateSavedNote"></b></div><div><span>Live</span><b id="arrivalUpdateLiveNote"></b></div></div>
+            </div>
+            <p class="shared-arrival-update-local-note" id="arrivalUpdateLocalEditNotice" hidden>Your device-only address or note edits will be kept and may continue to override the owner’s details.</p>
+          </section>
+          <div class="shared-arrival-reply" id="sharedArrivalReply">
+            <h4>Need to tell the trip owner something?</h4>
+            <div class="shared-arrival-reply-actions">
+              <button type="button" data-trip-reply="decline">I can’t make it</button>
+              <button type="button" data-trip-reply="update">Suggest a detail change</button>
+            </div>
+            <p>Nothing is sent until you choose a contact. Replies contain only the trip name and destination—not notes or the trip link.</p>
+            <span id="sharedArrivalReplyStatus" role="status" aria-live="polite"></span>
+          </div>
+        </article>
         <div class="shared-trip-grid">
           <div><span>Checklist</span><strong id="sharedTripChecklist">—</strong></div>
           <div><span>Budget</span><strong id="sharedTripBudget">—</strong></div>
@@ -793,7 +1024,7 @@
         </article>
       </div>
       <div class="saved-tools-grid" id="savedToolsGrid"></div>
-      <details class="backup-settings">
+      <details class="backup-settings" id="backupSettings">
         <summary>Back up your settings</summary>
         <p>Export favorites, recent tools, appearance, Travel Kits, and tool preferences, including World Clock meeting hours, meeting length, Unit Converter pairs, Currency pairs, and recent conversions. Calculator history and standalone QR text are not included.</p>
         <div class="backup-actions">
@@ -846,6 +1077,137 @@
         </dl>
       </details>
     </section>
+
+    <dialog class="saved-arrival-edit-dialog" id="savedArrivalEditDialog" aria-labelledby="savedArrivalEditTitle">
+      <div class="travel-share-preview-heading">
+        <div>
+          <p class="section-kicker">THIS DEVICE ONLY</p>
+          <h2 id="savedArrivalEditTitle">Edit offline arrival card</h2>
+        </div>
+        <button type="button" class="travel-share-preview-close" id="closeSavedArrivalEdit" aria-label="Close editor">×</button>
+      </div>
+      <p class="travel-share-preview-intro">These corrections change only your saved offline copy. They do not update the trip owner’s link.</p>
+      <label class="saved-arrival-edit-field">
+        Address or location
+        <input id="savedArrivalAddressEdit" type="text" maxlength="100" placeholder="Airport, hotel, or meeting point">
+      </label>
+      <label class="saved-arrival-edit-field">
+        Trip note
+        <textarea id="savedArrivalNoteEdit" maxlength="500" rows="4" placeholder="Arrival instructions or a personal reminder"></textarea>
+      </label>
+      <p class="saved-arrival-edit-status" id="savedArrivalEditStatus" role="status" aria-live="polite"></p>
+      <div class="saved-arrival-edit-actions">
+        <button type="button" id="resetSavedArrivalEdits" hidden>Restore shared details</button>
+        <button type="button" id="cancelSavedArrivalEdit">Cancel</button>
+        <button type="button" id="saveSavedArrivalEdit">Save on this device</button>
+      </div>
+    </dialog>
+
+    <dialog class="saved-arrival-edit-dialog save-arrival-offline-preview" id="saveArrivalOfflinePreview" aria-labelledby="saveArrivalOfflinePreviewTitle">
+      <div class="travel-share-preview-heading">
+        <div>
+          <p class="section-kicker">PRIVATE PREVIEW · THIS DEVICE ONLY</p>
+          <h2 id="saveArrivalOfflinePreviewTitle">Review offline arrival card</h2>
+        </div>
+        <button type="button" class="travel-share-preview-close" id="closeSaveArrivalOfflinePreview" aria-label="Close preview">×</button>
+      </div>
+      <p class="travel-share-preview-intro">Review exactly what will be stored on this device. This will not change or send the shared link.</p>
+      <dl class="saved-arrival-offline-preview-fields">
+        <div><dt>Trip</dt><dd id="saveArrivalOfflineName"></dd></div>
+        <div><dt>Destination</dt><dd id="saveArrivalOfflineDestination"></dd></div>
+        <div><dt>Dates</dt><dd id="saveArrivalOfflineDates"></dd></div>
+        <div><dt>Destination time</dt><dd id="saveArrivalOfflineTime"></dd></div>
+        <div><dt>Next event</dt><dd id="saveArrivalOfflineEvent"></dd></div>
+        <div><dt>Address / location</dt><dd id="saveArrivalOfflineAddress"></dd></div>
+      </dl>
+      <label class="save-arrival-offline-note-choice" for="includeArrivalTripNoteOffline">
+        <input type="checkbox" id="includeArrivalTripNoteOffline">
+        <span>Include the trip note on this device</span>
+      </label>
+      <section id="saveArrivalOfflineNotePreviewSection" hidden>
+        <h3>Trip note to be saved</h3>
+        <p id="saveArrivalOfflineNotePreview"></p>
+      </section>
+      <p class="save-arrival-offline-privacy" id="saveArrivalOfflinePrivacy">Private day/activity notes, budget, and packing details are not part of this offline card.</p>
+      <div class="saved-arrival-edit-actions">
+        <button type="button" id="cancelSaveArrivalOfflinePreview">Cancel</button>
+        <button type="button" id="confirmSaveArrivalOffline">Save offline copy</button>
+      </div>
+    </dialog>
+
+    <dialog class="trip-template-dialog" id="tripTemplateDialog" aria-labelledby="tripTemplateDialogTitle">
+      <div class="travel-share-preview-heading">
+        <div>
+          <p class="section-kicker">FREE TRIP STARTERS</p>
+          <h2 id="tripTemplateDialogTitle">Choose a trip template</h2>
+        </div>
+        <button type="button" class="travel-share-preview-close" id="closeTripTemplateDialog" aria-label="Close templates">×</button>
+      </div>
+      <p class="travel-share-preview-intro">Review and edit the packing list before applying it. Nothing is added until you choose a template action.</p>
+      <div class="trip-template-options" role="group" aria-label="Trip templates">
+        <button type="button" data-trip-template="weekend" aria-pressed="true">Weekend getaway</button>
+        <button type="button" data-trip-template="international" aria-pressed="false">International trip</button>
+        <button type="button" data-trip-template="beach" aria-pressed="false">Beach holiday</button>
+      </div>
+      <div class="trip-template-preview-heading">
+        <div><strong id="tripTemplatePreviewName">Weekend getaway</strong><span id="tripTemplatePreviewDescription"></span></div>
+        <span id="tripTemplateItemCount"></span>
+      </div>
+      <ul class="trip-template-items" id="tripTemplateItems"></ul>
+      <p class="trip-template-empty" id="tripTemplateEmpty" hidden>This template has no packing items selected yet.</p>
+      <div class="trip-template-dialog-actions">
+        <button type="button" id="cancelTripTemplate">Cancel</button>
+        <button type="button" id="applyTripTemplateNew">Create new trip</button>
+        <button type="button" id="applyTripTemplateDuplicate" hidden>Duplicate current trip</button>
+      </div>
+    </dialog>
+
+    <dialog class="trip-template-dialog my-packing-templates-dialog" id="myPackingTemplatesDialog" aria-labelledby="myPackingTemplatesTitle">
+      <div class="travel-share-preview-heading">
+        <div>
+          <p class="section-kicker">PACKING TEMPLATES</p>
+          <h2 id="myPackingTemplatesTitle">My packing templates</h2>
+        </div>
+        <button type="button" class="travel-share-preview-close" id="closeMyPackingTemplates" aria-label="Close templates">×</button>
+      </div>
+      <p class="travel-share-preview-intro">Create and use templates free. They’re stored locally by default; sign in to sync settings and templates, or export a file to move them manually.</p>
+      <p class="personal-template-sync-status" id="personalTemplateSyncStatus" role="status" aria-live="polite">Checking template sync status…</p>
+      <button type="button" class="personal-template-sync-action" id="openPersonalTemplateAccount">Open Account &amp; sync</button>
+      <details class="personal-template-sync-guide" id="personalTemplateSyncGuideDetails">
+        <summary>How template sync works <span>(optional)</span></summary>
+        <ol>
+          <li>Templates are stored on this device until you sign in and sync them.</li>
+          <li>Free accounts sync manually from Account → <strong>Sync settings &amp; trips</strong>; Premium automatically backs up supported settings.</li>
+          <li>Each account has a separate collection. When importing device templates, same-name templates are kept separate and never silently overwrite each other.</li>
+          <li>If device and cloud settings differ, Handy pauses sync and asks you to review the copies first.</li>
+        </ol>
+        <p>You can skip syncing and keep using local templates, or export a file to move them yourself.</p>
+        <button type="button" id="keepPackingTemplatesLocal">Keep templates local for now</button>
+      </details>
+      <label class="personal-template-new-label" for="newPackingTemplateName">Save current packing list</label>
+      <div class="personal-template-new-row">
+        <input id="newPackingTemplateName" type="text" maxlength="40" placeholder="e.g. Ski weekend">
+        <button type="button" id="saveNewPackingTemplate">Save list</button>
+      </div>
+      <div class="personal-template-portability-actions">
+        <button type="button" id="exportPersonalPackingTemplates">Export templates</button>
+        <button type="button" id="importPersonalPackingTemplates">Import templates</button>
+        <input type="file" id="personalPackingTemplatesFile" accept=".json,application/json" hidden>
+      </div>
+      <p class="personal-template-portability-help">Export makes a small JSON file containing only template names and packing items—not trips, notes, or account data. Templates stay in this browser unless you export them. Import previews first, merges new names, and skips duplicates without overwriting.</p>
+      <p class="personal-template-status" id="personalTemplateStatus" role="status" aria-live="polite"></p>
+      <section class="personal-template-import-preview" id="personalTemplateImportPreview" aria-labelledby="personalTemplateImportTitle" hidden>
+        <h3 id="personalTemplateImportTitle">Review templates to import</h3>
+        <p id="personalTemplateImportSummary"></p>
+        <ul id="personalTemplateImportList"></ul>
+        <div>
+          <button type="button" id="cancelPersonalTemplateImport">Cancel import</button>
+          <button type="button" id="confirmPersonalTemplateImport">Import selected</button>
+        </div>
+      </section>
+      <ul class="personal-packing-template-list" id="personalPackingTemplateList"></ul>
+      <p class="trip-template-empty" id="noPersonalPackingTemplates">No personal templates yet. Add items to a trip checklist, then save the list here.</p>
+    </dialog>
 
     <section class="learn-section handy-page" id="learn" data-handy-page="learn">
       <div class="learn-card">
@@ -938,7 +1300,7 @@
     <details class="privacy-panel" id="privacyPanel">
       <summary>Detailed privacy notice &amp; local data controls</summary>
       <div class="privacy-content">
-        <p>Handy stores favorites, recent tools, theme, layout, timer, currency, world-clock, meeting-planner, unit preferences, Unit Converter favorites/recent conversions, Currency favorites/recent conversions, and saved QR templates on this device. Calculator history, QR text, and up to 10 recent QR scans may also remain in browser storage. QR templates and scan history are excluded from settings backups and can be cleared locally.</p>
+        <p>Handy stores favorites, recent tools, theme, layout, timer, currency, world-clock, meeting-planner, unit preferences, Unit Converter favorites/recent conversions, Currency favorites/recent conversions, saved QR templates, and personal packing templates on this device. If you sign in, personal packing templates are included in settings sync and backup for that account. Calculator history, QR text, and up to 10 recent QR scans may also remain in browser storage. QR templates and scan history are excluded from settings backups and can be cleared locally.</p>
         <p>When you sign in and sync, Handy stores that account’s saved trips and backed-up settings with the account, plus up to five previous cloud versions for recovery. Trips saved while signed out remain separate unless you confirm an import. Only your account can read those versions. Clearing local data does not delete cloud copies.</p>
         <p>When you choose to send feedback, your rating, category, details, and app build are stored privately with your signed-in account.</p>
         <p>QR images and camera frames are processed on this device. Camera access starts only when you choose it and stops when the QR panel closes or the tab is hidden.</p>
@@ -1557,8 +1919,8 @@
       <button class="update-now" id="updateNow" type="button">Refresh</button>
     </div>
   </aside>
-  <script src="script.js"></script>
   <script src="modal-accessibility.js"></script>
+  <script src="/app-script-loader.js"></script>
   <aside class="ad-banner-bottom" id="adsterra-banner" aria-label="Advertisement"></aside>
 </body>
 </html>

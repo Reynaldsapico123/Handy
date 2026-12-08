@@ -27,12 +27,20 @@ const adDistHeaders = fs.readFileSync(path.join(adDist, "_headers"), "utf8");
 const globalCsp = headers.match(/^  Content-Security-Policy: ([^\r\n]+)$/m)?.[1];
 const buildId = html.match(/<meta name="handy-build" content="([a-f0-9]{12})">/)?.[1];
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, url]) => url);
+const appStyleLoader = fs.readFileSync(path.join(root, "dist", "app-style-loader.js"), "utf8");
+const appScriptLoader = fs.readFileSync(path.join(root, "dist", "app-script-loader.js"), "utf8");
 
 assert(buildId, "The production HTML should expose its build ID.");
 assert(
   serviceWorker.includes(`const CACHE_NAME = "handy-${buildId}";`),
   "The production service-worker cache should match the app build ID."
 );
+assert.match(html, /<script src="\/app-style-loader\.js\?v=[a-f0-9]{12}"><\/script>/);
+assert.match(html, /<script src="\/app-script-loader\.js\?v=[a-f0-9]{12}"><\/script>/);
+assert.match(appStyleLoader, /styles-home\.css/);
+assert.match(appStyleLoader, /styles\.css/);
+assert.match(appScriptLoader, /travel-kit-app\.js/);
+assert.match(appScriptLoader, /\/script\.js/);
 assert.match(html, /<link rel="canonical" href="https:\/\/usehandy\.online\/">/);
 assert.match(html, /<title>Free Online Tools: Calculator, Converter &amp; More \| UseHandy<\/title>/);
 const homepageDescription = html.match(/<meta name="description" content="([^"]+)">/)?.[1];
@@ -231,6 +239,9 @@ for (const assetPath of [
   "/account.js",
   "/trip-sharing-itinerary.js",
   "/trip-print.js",
+  "/travel-kit-app.js",
+  "/app-style-loader.js",
+  "/app-script-loader.js",
   "/password-generator.js",
   "/color-converter.js",
   "/merge-pdf.js",

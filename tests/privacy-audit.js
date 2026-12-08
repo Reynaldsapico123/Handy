@@ -98,6 +98,7 @@ async function run() {
       document.querySelector("#privacyStatus").textContent.includes("Reloading")
     );
     await page.waitForTimeout(600);
+    await page.waitForFunction(() => typeof window.navigateHandyPage === "function");
 
     const clearedStorage = await page.evaluate(() => ({
       calculatorHistory: localStorage.getItem("handy-calculator-history"),

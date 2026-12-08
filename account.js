@@ -200,7 +200,8 @@
     "handy-unit-converter": "Unit converter",
     "handy-unit-converter-favorites": "Favorite unit conversions",
     "handy-unit-converter-recent": "Recent unit conversions",
-    "handy-timer-duration": "Timer"
+    "handy-timer-duration": "Timer",
+    "handy-packing-templates": "Personal packing templates"
   };
 
   function setStatus(element, message, isError = false) {
@@ -218,6 +219,20 @@
 
   function setTravelKitCloudStatus(message, isError = false) {
     setStatus(accountTravelKitCloudStatus, message, isError);
+    const text = String(message || "").toLowerCase();
+    const state = /conflict|changed elsewhere|choose which copy|review the copies/.test(text)
+      ? "conflict"
+      : isError || /could not finish|failed after retries/.test(text)
+        ? "error"
+        : /pending|retrying|backing up|syncing/.test(text)
+          ? "pending"
+          : /synced|up to date/.test(text)
+            ? "synced"
+            : /device|sign in/.test(text)
+              ? "device"
+              : "unknown";
+    if (accountTravelKitCloudStatus) accountTravelKitCloudStatus.dataset.syncState = state;
+    window.dispatchEvent(new CustomEvent("handy:cloud-sync-status-changed", { detail: { state } }));
   }
 
   function markCloudSyncPending(reason = "Local changes are waiting for cloud backup.") {
@@ -2385,6 +2400,72 @@
     return Boolean(premium);
   };
 
+  window.getHandyPackingTemplateSyncStatus = async function () {
+    await loadClient();
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    const currentUser = data.session?.user || null;
+    const userChanged = currentUser?.id !== user?.id;
+    user = currentUser;
+    if (!user || user.id !== premiumUserId) {
+      premium = false;
+      premiumTier = "free";
+    }
+    const premiumVerified = Boolean(user && premiumUserId === user.id);
+    let pending = false;
+    try {
+      pending = user ? hasCloudSyncPending() : false;
+    } catch (error) {
+      console.warn("Could not read the cloud-sync pending status.", error);
+      pending = true;
+    }
+    let lastSync = { value: null, unavailable: false };
+    if (!userChanged) lastSync = getLastSyncedTimestamp();
+    else if (user) {
+      try {
+        lastSync = {
+          value: localStorage.getItem(`handy-last-sync:${user.id}`),
+          unavailable: false
+        };
+      } catch (error) {
+        lastSync = { value: null, unavailable: true };
+      }
+    }
+    const templatesInAccountScope = Boolean(user && window.getHandyTravelKitStorageKeyForNotes?.()
+      === `handy-travel-kit:account:${encodeURIComponent(user.id)}`);
+    let templatesChangedAt = null;
+    let templatesChangedAtUnavailable = false;
+    if (templatesInAccountScope) {
+      try {
+        const scopeKey = window.getHandyTravelKitStorageKeyForNotes();
+        templatesChangedAt = localStorage.getItem(`${scopeKey}:packing-templates-changed-at`);
+        if (templatesChangedAt && !Number.isFinite(Date.parse(templatesChangedAt))) templatesChangedAt = null;
+      } catch (storageError) {
+        console.warn("Could not read local packing-template sync freshness.", storageError);
+        templatesChangedAtUnavailable = true;
+      }
+    }
+    const templatesChangedTime = templatesChangedAt ? Date.parse(templatesChangedAt) : null;
+    const syncedTime = lastSync.value ? Date.parse(lastSync.value) : null;
+    const templateChangesPending = Number.isFinite(templatesChangedTime)
+      && (!Number.isFinite(syncedTime) || templatesChangedTime > syncedTime);
+    return {
+      signedIn: Boolean(user && client),
+      accountId: user?.id || null,
+      templatesInAccountScope,
+      premium: Boolean(premiumVerified && premium),
+      premiumVerified,
+      conflict: Boolean(user && pendingSyncChoice),
+      conflictUpdatedAt: pendingSyncChoice?.cloudUpdatedAt || null,
+      pending: pending || templateChangesPending,
+      templatesPending: templateChangesPending,
+      templatesChangedAt,
+      templatesChangedAtUnavailable,
+      lastSyncedAt: lastSync.value,
+      lastSyncUnavailable: lastSync.unavailable
+    };
+  };
+
   window.getHandyPremiumStatusForTripLimit = async function () {
     await loadClient();
     await getCurrentUser();
@@ -2435,6 +2516,76 @@
     const shareUrl = new URL("/", window.location.origin);
     shareUrl.searchParams.set("share", shareToken);
     return shareUrl.toString();
+  };
+
+  window.upsertHandySharedTripLink = async function (
+    tripId,
+    title,
+    state,
+    expirationDays = 7
+  ) {
+    await getCurrentUser();
+    const signedInUser = requireSignedInUser();
+    const isPro = window.isHandyPremium();
+    if (!isPro && expirationDays === null) expirationDays = 7;
+    if (![1, 7, 30, null].includes(expirationDays)) {
+      throw new Error("Choose a supported trip-link expiration.");
+    }
+
+    const { data: existing, error: readError } = await client
+      .from("handy_shared_trips")
+      .select("share_token, expires_at, is_public")
+      .eq("owner_id", signedInUser.id)
+      .eq("source_trip_id", tripId)
+      .maybeSingle();
+    if (readError) throw readError;
+
+    const now = Date.now();
+    const currentExpiry = existing?.expires_at ? Date.parse(existing.expires_at) : null;
+    const canUpdateExisting = Boolean(
+      existing?.is_public
+      && existing.share_token
+      && (currentExpiry === null || (Number.isFinite(currentExpiry) && currentExpiry > now))
+    );
+    const shareToken = canUpdateExisting
+      ? existing.share_token
+      : window.crypto.randomUUID().replaceAll("-", "");
+    const expiresAt = canUpdateExisting
+      ? existing.expires_at
+      : expirationDays === null
+        ? null
+        : new Date(now + expirationDays * 86400000).toISOString();
+    const updatedAt = new Date().toISOString();
+
+    if (canUpdateExisting) {
+      const { data, error } = await client
+        .from("handy_shared_trips")
+        .update({ title, state, updated_at: updatedAt })
+        .eq("owner_id", signedInUser.id)
+        .eq("source_trip_id", tripId)
+        .eq("share_token", shareToken)
+        .eq("is_public", true)
+        .select("share_token")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("The shared link changed. Try sharing the update again.");
+    } else {
+      const { error } = await client.from("handy_shared_trips").upsert({
+        owner_id: signedInUser.id,
+        source_trip_id: tripId,
+        share_token: shareToken,
+        title,
+        state,
+        is_public: true,
+        expires_at: expiresAt,
+        updated_at: updatedAt
+      }, { onConflict: "owner_id,source_trip_id" });
+      if (error) throw error;
+    }
+
+    const shareUrl = new URL("/", window.location.origin);
+    shareUrl.searchParams.set("share", shareToken);
+    return { url: shareUrl.toString(), updatedExisting: canUpdateExisting };
   };
 
   window.revokeHandySharedTripLink = async function (tripId) {
