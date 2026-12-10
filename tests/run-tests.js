@@ -2074,6 +2074,7 @@ async function run() {
       await directPage.keyboard.press("Escape");
 
       await directPage.goto("http://127.0.0.1:4174/?mode=scan", { waitUntil: "networkidle" });
+      await directPage.waitForFunction(() => !new URL(location.href).searchParams.has("mode"));
       assert.strictEqual(new URL(directPage.url()).searchParams.has("mode"), false);
 
       await directPage.goto("http://127.0.0.1:4174/?campaign=summer&tool=calculator", { waitUntil: "networkidle" });

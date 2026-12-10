@@ -9,7 +9,8 @@
     };
 
     document.querySelector("#printTripName").textContent = kit.name;
-    document.querySelector("#printTripDestination").textContent = kit.destination;
+    document.querySelector("#printTripDestination").textContent =
+      window.formatHandyTravelDestination?.(kit) || kit.destination;
     document.querySelector("#printTripTimeZone").textContent = kit.timeZone;
     document.querySelector("#printTripDates").textContent =
       kit.startDate && kit.endDate

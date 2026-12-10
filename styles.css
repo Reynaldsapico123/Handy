@@ -1198,6 +1198,7 @@ body.dark .saved-tool-icon { background: #302e43; }
 }
 .trip-readiness-heading .section-kicker { margin: 0 0 4px; }
 .trip-readiness-heading h3 { margin: 0; font-size: 17px; }
+.trip-readiness-destination { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .travel-kit-heading-action {
   display: grid;
   justify-items: end;

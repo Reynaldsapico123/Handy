@@ -400,6 +400,7 @@
             <div>
               <p class="section-kicker">SMART TRIP BRIEF</p>
               <h3 id="tripReadinessTitle">Trip readiness</h3>
+              <p class="trip-readiness-destination" id="tripReadinessDestination"></p>
             </div>
             <span>Updates on this device</span>
           </div>
@@ -573,10 +574,13 @@
               <small class="travel-location-hint" id="travelKitRegionHint">Province suggestions appear for the Philippines; you can type another region.</small>
             </label>
             <datalist id="travelKitPhilippineProvinces"></datalist>
+            <datalist id="travelKitCommonRegions"></datalist>
             <label>
               City or destination
-              <input id="travelKitDestination" type="text" maxlength="80" placeholder="Cebu City" enterkeyhint="next" required autocomplete="address-level2">
+              <input id="travelKitDestination" type="text" maxlength="80" list="travelKitCitySuggestions" placeholder="Cebu City" enterkeyhint="next" required autocomplete="address-level2">
+              <small class="travel-location-hint">Choose a suggested city or type any destination.</small>
             </label>
+            <datalist id="travelKitCitySuggestions"></datalist>
             <aside class="travel-planning-suggestion" id="travelPlanningSuggestion" hidden>
               <strong id="travelPlanningSuggestionTitle">Planning suggestion</strong>
               <p id="travelPlanningSuggestionText"></p>
@@ -656,11 +660,20 @@
                 <option value="Europe/Dublin">Dublin</option>
                 <option value="Europe/Lisbon">Lisbon</option>
                 <option value="America/New_York">New York</option>
+                <option value="America/Chicago">Chicago</option>
+                <option value="America/Denver">Denver</option>
+                <option value="America/Phoenix">Phoenix</option>
                 <option value="America/Los_Angeles">Los Angeles</option>
                 <option value="America/Toronto">Toronto</option>
                 <option value="America/Vancouver">Vancouver</option>
+                <option value="America/Edmonton">Edmonton</option>
                 <option value="Australia/Sydney">Sydney</option>
                 <option value="Australia/Melbourne">Melbourne</option>
+                <option value="Australia/Brisbane">Brisbane</option>
+                <option value="Australia/Perth">Perth</option>
+                <option value="Australia/Adelaide">Adelaide</option>
+                <option value="Australia/Darwin">Darwin</option>
+                <option value="Australia/Hobart">Hobart</option>
                 <option value="Pacific/Auckland">Auckland</option>
                 <option value="Africa/Johannesburg">Johannesburg</option>
                 <option value="America/Sao_Paulo">São Paulo</option>
