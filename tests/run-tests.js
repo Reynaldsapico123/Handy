@@ -2432,6 +2432,7 @@ async function run() {
       await directPage.locator("#travelBudgetLimit").blur();
       await directPage.selectOption("#travelBudgetCurrency", "USD");
       await directPage.fill("#travelExpenseTitle", "Train ticket");
+      await directPage.fill("#travelExpenseEstimate", "45");
       await directPage.fill("#travelExpenseAmount", "45");
       await directPage.selectOption("#travelExpenseCategory", "transport");
       await directPage.click("#addTravelExpense");
@@ -2441,11 +2442,12 @@ async function run() {
       assert.match(await directPage.locator("#tripReadinessBudget").textContent(), /955/);
       assert.strictEqual(await directPage.locator("#travelBudgetProgress").getAttribute("aria-valuenow"), "5");
       assert.strictEqual(await directPage.locator("#travelExpenseCategoryList [data-category='transport']").count(), 1);
-      assert.match(await directPage.locator("#travelExpenseCategoryList [data-category='transport']").textContent(), /100%/);
+      assert.match(await directPage.locator("#travelExpenseCategoryList [data-category='transport']").textContent(), /Est\. \$45\.00 · Actual \$45\.00/);
+      assert.match(await directPage.locator("#travelExpenseCategoryList [data-category='transport']").textContent(), /Actual recorded for 1 of 1 costs/);
       const expenseCsvDownload = directPage.waitForEvent("download");
       await directPage.click("#exportTravelExpenses");
       const expenseCsv = await expenseCsvDownload;
-      assert.strictEqual(expenseCsv.suggestedFilename(), "tokyo-getaway-expenses.csv");
+      assert.strictEqual(expenseCsv.suggestedFilename(), "tokyo-getaway-costs.csv");
       const expenseCsvPath = await expenseCsv.path();
       const expenseCsvText = await fs.promises.readFile(expenseCsvPath, "utf8");
       assert.match(expenseCsvText, /Tokyo getaway/);
@@ -4124,9 +4126,13 @@ async function run() {
           budget: {
             limit: 1500,
             currency: "EUR",
+            travelers: 1,
+            travelerNames: [],
+            categoryLimits: {},
             expenses: [
-              { id: "hotel-paris", title: "Hotel", amount: 500, category: "lodging" }
-            ]
+              { id: "hotel-paris", title: "Hotel", date: "", amount: 500, actualEntered: true, estimatedAmount: 500, participants: [0], paidBy: null, category: "lodging" }
+            ],
+            settledTransfers: []
           }
         },
         {
@@ -4141,7 +4147,7 @@ async function run() {
           qrNote: "",
           checklist: [],
           itinerary: [],
-          budget: { limit: 0, currency: "JPY", expenses: [] }
+          budget: { limit: 0, currency: "JPY", travelers: 1, travelerNames: [], categoryLimits: {}, expenses: [], settledTransfers: [] }
         }
       ]
     });
@@ -4272,9 +4278,13 @@ async function run() {
           budget: {
             limit: 1500,
             currency: "EUR",
+            travelers: 1,
+            travelerNames: [],
+            categoryLimits: {},
             expenses: [
-              { id: "hotel-paris", title: "Hotel", amount: 500, category: "lodging" }
-            ]
+              { id: "hotel-paris", title: "Hotel", date: "", amount: 500, actualEntered: true, estimatedAmount: 500, participants: [0], paidBy: null, category: "lodging" }
+            ],
+            settledTransfers: []
           }
         },
         {
@@ -4289,7 +4299,7 @@ async function run() {
           qrNote: "",
           checklist: [],
           itinerary: [],
-          budget: { limit: 0, currency: "JPY", expenses: [] }
+          budget: { limit: 0, currency: "JPY", travelers: 1, travelerNames: [], categoryLimits: {}, expenses: [], settledTransfers: [] }
         }
       ]
     });
