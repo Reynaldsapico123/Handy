@@ -1667,19 +1667,51 @@ const addTravelEvent = document.querySelector("#addTravelEvent");
 const exportTravelCalendarButton = document.querySelector("#exportTravelCalendar");
 const travelBudgetLimit = document.querySelector("#travelBudgetLimit");
 const travelBudgetCurrency = document.querySelector("#travelBudgetCurrency");
+const travelBudgetTravelers = document.querySelector("#travelBudgetTravelers");
+const travelBudgetTravelerNames = document.querySelector("#travelBudgetTravelerNames");
+const travelBudgetEstimated = document.querySelector("#travelBudgetEstimated");
 const travelBudgetSpent = document.querySelector("#travelBudgetSpent");
 const travelBudgetRemaining = document.querySelector("#travelBudgetRemaining");
+const travelBudgetEstimatedPerTraveler = document.querySelector("#travelBudgetEstimatedPerTraveler");
+const travelBudgetSpentPerTraveler = document.querySelector("#travelBudgetSpentPerTraveler");
+const travelBudgetVariance = document.querySelector("#travelBudgetVariance");
+const travelBudgetVarianceDetail = document.querySelector("#travelBudgetVarianceDetail");
+const travelBudgetVarianceCard = document.querySelector("#travelBudgetVarianceCard");
+const travelBudgetTravelerBreakdown = document.querySelector("#travelBudgetTravelerBreakdown");
+const travelBudgetSettlementStatus = document.querySelector("#travelBudgetSettlementStatus");
+const copyTravelSettlementSummaryButton = document.querySelector("#copyTravelSettlementSummary");
+const travelBudgetSettlementCopyStatus = document.querySelector("#travelBudgetSettlementCopyStatus");
+const travelBudgetSettlementList = document.querySelector("#travelBudgetSettlementList");
+const travelBudgetCompletedHeading = document.querySelector("#travelBudgetCompletedHeading");
+const travelBudgetCompletedSettlements = document.querySelector("#travelBudgetCompletedSettlements");
 const travelBudgetStatus = document.querySelector("#travelBudgetStatus");
 const exportTravelExpensesButton = document.querySelector("#exportTravelExpenses");
 const travelExpenseTitle = document.querySelector("#travelExpenseTitle");
+const travelExpenseDate = document.querySelector("#travelExpenseDate");
+const travelExpenseEstimate = document.querySelector("#travelExpenseEstimate");
 const travelExpenseAmount = document.querySelector("#travelExpenseAmount");
 const travelExpenseCategory = document.querySelector("#travelExpenseCategory");
+const travelExpenseTransportType = document.querySelector("#travelExpenseTransportType");
+const travelCarEstimator = document.querySelector("#travelCarEstimator");
+const travelCarDistance = document.querySelector("#travelCarDistance");
+const travelCarEfficiency = document.querySelector("#travelCarEfficiency");
+const travelCarFuelPrice = document.querySelector("#travelCarFuelPrice");
+const travelCarExtras = document.querySelector("#travelCarExtras");
+const travelCarEstimateStatus = document.querySelector("#travelCarEstimateStatus");
+const travelExpenseParticipantOptions = document.querySelector("#travelExpenseParticipantOptions");
 const addTravelExpense = document.querySelector("#addTravelExpense");
 const travelExpenseList = document.querySelector("#travelExpenseList");
 const travelExpenseBreakdownEmpty = document.querySelector("#travelExpenseBreakdownEmpty");
 const travelExpenseCategoryList = document.querySelector("#travelExpenseCategoryList");
+const travelExpenseDailyEmpty = document.querySelector("#travelExpenseDailyEmpty");
+const travelExpenseDailyList = document.querySelector("#travelExpenseDailyList");
 const travelBudgetProgress = document.querySelector("#travelBudgetProgress");
 const travelBudgetProgressBar = document.querySelector("#travelBudgetProgressBar");
+const travelCategoryLimitCategory = document.querySelector("#travelCategoryLimitCategory");
+const travelCategoryLimitAmount = document.querySelector("#travelCategoryLimitAmount");
+const saveTravelCategoryLimitButton = document.querySelector("#saveTravelCategoryLimit");
+const travelCategoryLimitStatus = document.querySelector("#travelCategoryLimitStatus");
+const travelCategoryLimitList = document.querySelector("#travelCategoryLimitList");
 const maximumFreeTravelKits = 10;
 const maximumTravelKits = 50;
 const maximumChecklistItems = 40;
@@ -2004,9 +2036,9 @@ function renderTripReadiness() {
     ? `${upcomingEvent.event.title} · ${formatItineraryDateTime(upcomingEvent.event.dateTime)}`
     : "No upcoming event";
 
-  const budget = activeTrip.budget || { limit: 0, currency: activeTrip.homeCurrency, expenses: [] };
+  const budget = activeTrip.budget || { limit: 0, currency: activeTrip.homeCurrency, travelers: 1, expenses: [] };
   if (budget.limit <= 0) {
-    tripReadinessBudget.textContent = "Set a budget to track spending";
+    tripReadinessBudget.textContent = "Set a trip cost limit";
   } else {
     const spent = budget.expenses.reduce((sum, expense) => sum + expense.amount, 0);
     const remaining = budget.limit - spent;
@@ -2924,15 +2956,27 @@ function escapeCsvValue(value) {
 }
 
 function createTravelExpenseCsv(kit, budget) {
+  const travelers = budget.travelers || 1;
+  const travelerNames = getBudgetTravelerNames(budget);
+  const estimated = budget.expenses.reduce((sum, expense) => sum + (expense.estimatedAmount ?? expense.amount), 0);
   const spent = budget.expenses.reduce((sum, expense) => sum + expense.amount, 0);
   const rows = [
-    ["Trip", "Destination", "Budget", "Budget currency", "Spent", "Expense", "Amount", "Category"],
+    ["Trip", "Destination", "Budget", "Budget currency", "Travelers", "Estimated", "Spent", "Estimated per traveler", "Spent per traveler", "Cost", "Cost date", "Estimated cost", "Actual cost paid", "Category", "Transport type", "Split among", "Paid by"],
     [
       kit.name,
       kit.destination,
       budget.limit,
       budget.currency,
+      travelers,
+      estimated,
       spent,
+      (estimated / travelers).toFixed(2),
+      (spent / travelers).toFixed(2),
+      "",
+      "",
+      "",
+      "",
+      "",
       "",
       "",
       ""
@@ -2943,9 +2987,18 @@ function createTravelExpenseCsv(kit, budget) {
       "",
       "",
       "",
+      "",
+      "",
+      "",
+      "",
       expense.title,
-      expense.amount,
-      expense.category
+      expense.date || "",
+      expense.estimatedAmount ?? expense.amount,
+      expense.actualEntered ? expense.amount : "",
+      expense.category,
+      expense.transportType || "",
+      (expense.participants || travelerNames.map((_, index) => index)).map((index) => travelerNames[index]).join("; "),
+      Number.isInteger(expense.paidBy) ? travelerNames[expense.paidBy] : ""
     ])
   ];
   return `\ufeff${rows.map((row) => row.map(escapeCsvValue).join(",")).join("\r\n")}\r\n`;
@@ -2957,7 +3010,7 @@ function downloadTravelExpenseCsv(kit, budget) {
   const url = URL.createObjectURL(blob);
   const download = document.createElement("a");
   download.href = url;
-  download.download = `${safeDownloadName(kit.name)}-expenses.csv`;
+  download.download = `${safeDownloadName(kit.name)}-costs.csv`;
   document.body.append(download);
   download.click();
   download.remove();
@@ -3153,7 +3206,7 @@ function addTravelTimelineEvent() {
 }
 
 function getActiveBudget() {
-  return getActiveTravelKit()?.budget || { limit: 0, currency: "USD", expenses: [] };
+  return getActiveTravelKit()?.budget || { limit: 0, currency: "USD", travelers: 1, travelerNames: [], categoryLimits: {}, expenses: [], settledTransfers: [] };
 }
 
 function formatBudgetAmount(amount, currency) {
@@ -3164,9 +3217,52 @@ function formatBudgetAmount(amount, currency) {
   }).format(Number.isFinite(amount) ? amount : 0);
 }
 
+function getBudgetTravelerNames(budget) {
+  const count = budget.travelers || 1;
+  return Array.from({ length: count }, (_, index) =>
+    budget.travelerNames?.[index]?.trim() || `Traveler ${index + 1}`
+  );
+}
+
+function createTravelSettlementPlan(balancesCents) {
+  const balances = [...balancesCents];
+  const transfers = [];
+  while (true) {
+    const debtor = balances.findIndex((balance) => balance < 0);
+    const creditor = balances.findIndex((balance) => balance > 0);
+    if (debtor < 0 || creditor < 0) break;
+    const cents = Math.min(-balances[debtor], balances[creditor]);
+    transfers.push({ from: debtor, to: creditor, cents, key: `${debtor}-${creditor}-${cents}` });
+    balances[debtor] += cents;
+    balances[creditor] -= cents;
+  }
+  return transfers;
+}
+
+function getTravelActualBalances(budget, travelerCount) {
+  const balances = Array.from({ length: travelerCount }, () => 0);
+  budget.expenses.filter((expense) => expense.actualEntered).forEach((expense) => {
+    const participants = expense.participants || Array.from({ length: travelerCount }, (_, index) => index);
+    if (!participants.length) return;
+    const cents = Math.round(expense.amount * 100);
+    const baseShare = Math.floor(cents / participants.length);
+    const remainder = cents % participants.length;
+    participants.forEach((index, order) => {
+      if (balances[index] !== undefined) balances[index] -= baseShare + (order < remainder ? 1 : 0);
+    });
+    if (Number.isInteger(expense.paidBy) && balances[expense.paidBy] !== undefined) balances[expense.paidBy] += cents;
+  });
+  return balances;
+}
+
 function persistActiveBudget(budget) {
   const activeTrip = getActiveTravelKit();
   if (!activeTrip) return false;
+  const previousBudget = activeTrip.budget || { limit: 0, currency: activeTrip.homeCurrency, travelers: 1, travelerNames: [], expenses: [], settledTransfers: [] };
+  const withoutSettlements = ({ settledTransfers, ...value }) => value;
+  if (JSON.stringify(withoutSettlements(previousBudget)) !== JSON.stringify(withoutSettlements(budget))) {
+    budget = { ...budget, settledTransfers: [] };
+  }
   const trips = travelKitStore.trips.map((trip) =>
     trip.id === activeTrip.id ? { ...trip, budget } : trip
   );
@@ -3182,10 +3278,122 @@ function renderTravelBudget() {
   exportTravelExpensesButton.disabled = !activeTrip;
   travelBudgetLimit.value = budget.limit ? String(budget.limit) : "";
   travelBudgetCurrency.value = budget.currency;
+  const travelers = budget.travelers || 1;
+  travelBudgetTravelers.value = String(travelers);
+  travelBudgetTravelerNames.value = (budget.travelerNames || []).join(", ");
+  const estimated = budget.expenses.reduce((sum, expense) => sum + (expense.estimatedAmount ?? expense.amount), 0);
   const spent = budget.expenses.reduce((sum, expense) => sum + expense.amount, 0);
   const remaining = budget.limit - spent;
+  travelBudgetEstimated.textContent = formatBudgetAmount(estimated, budget.currency);
   travelBudgetSpent.textContent = formatBudgetAmount(spent, budget.currency);
   travelBudgetRemaining.textContent = formatBudgetAmount(remaining, budget.currency);
+  travelBudgetEstimatedPerTraveler.textContent = formatBudgetAmount(estimated / travelers, budget.currency);
+  travelBudgetSpentPerTraveler.textContent = formatBudgetAmount(spent / travelers, budget.currency);
+  const travelerNames = getBudgetTravelerNames(budget);
+  const travelerShares = travelerNames.map((name) => ({ name, estimated: 0, actual: 0, paid: 0 }));
+  budget.expenses.forEach((expense) => {
+    const participants = expense.participants || travelerNames.map((_, index) => index);
+    const share = participants.length ? 1 / participants.length : 0;
+    participants.forEach((index) => {
+      if (!travelerShares[index]) return;
+      travelerShares[index].estimated += (expense.estimatedAmount ?? expense.amount) * share;
+      if (expense.actualEntered) travelerShares[index].actual += expense.amount * share;
+    });
+    if (expense.actualEntered && Number.isInteger(expense.paidBy) && travelerShares[expense.paidBy]) {
+      travelerShares[expense.paidBy].paid += expense.amount;
+    }
+  });
+  const actualExpenseEntries = budget.expenses.filter((expense) => expense.actualEntered);
+  const allPayersRecorded = actualExpenseEntries.length > 0 && actualExpenseEntries.every((expense) => Number.isInteger(expense.paidBy));
+  copyTravelSettlementSummaryButton.disabled = !activeTrip || !allPayersRecorded;
+  travelBudgetTravelerBreakdown.replaceChildren();
+  travelerShares.forEach((person) => {
+    const row = document.createElement("li");
+    const name = document.createElement("strong");
+    name.textContent = person.name;
+    const shares = document.createElement("span");
+    shares.textContent = `Est. ${formatBudgetAmount(person.estimated, budget.currency)} · Actual ${formatBudgetAmount(person.actual, budget.currency)}`;
+    const settlement = document.createElement("span");
+    if (allPayersRecorded) {
+      const net = person.paid - person.actual;
+      settlement.textContent = net > 0
+        ? `Paid ${formatBudgetAmount(person.paid, budget.currency)} · Gets back ${formatBudgetAmount(net, budget.currency)}`
+        : net < 0
+          ? `Paid ${formatBudgetAmount(person.paid, budget.currency)} · Owes ${formatBudgetAmount(Math.abs(net), budget.currency)}`
+          : `Paid ${formatBudgetAmount(person.paid, budget.currency)} · Settled`;
+    } else {
+      settlement.textContent = "Record who paid actual costs to calculate balances.";
+    }
+    row.append(name, shares, settlement);
+    travelBudgetTravelerBreakdown.append(row);
+  });
+  travelBudgetSettlementList.replaceChildren();
+  travelBudgetCompletedSettlements.replaceChildren();
+  const settledKeys = new Set(budget.settledTransfers || []);
+  if (!actualExpenseEntries.length) {
+    travelBudgetSettlementStatus.textContent = "Add actual costs before settling up.";
+  } else if (!allPayersRecorded) {
+    travelBudgetSettlementStatus.textContent = "Choose who paid each actual cost to calculate suggested transfers.";
+  } else {
+    const balances = getTravelActualBalances(budget, travelers);
+    const originalPlan = createTravelSettlementPlan(balances);
+    const completed = originalPlan.filter((transfer) => settledKeys.has(transfer.key));
+    completed.forEach((transfer) => {
+      balances[transfer.from] += transfer.cents;
+      balances[transfer.to] -= transfer.cents;
+    });
+    const outstanding = createTravelSettlementPlan(balances);
+    const appendTransfer = (transfer, list, isSettled) => {
+      const row = document.createElement("li");
+      const description = document.createElement("span");
+      description.textContent = `${travelerNames[transfer.from]} pays ${travelerNames[transfer.to]} ${formatBudgetAmount(transfer.cents / 100, budget.currency)}`;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = isSettled ? "Undo" : "Mark settled";
+      button.setAttribute("aria-label", `${isSettled ? "Undo settled payment" : "Mark payment settled"}: ${description.textContent}`);
+      button.addEventListener("click", () => updateTravelSettlement(transfer.key, !isSettled));
+      row.append(description, button);
+      list.append(row);
+    };
+    outstanding.forEach((transfer) => appendTransfer(transfer, travelBudgetSettlementList, false));
+    completed.forEach((transfer) => appendTransfer(transfer, travelBudgetCompletedSettlements, true));
+    travelBudgetCompletedHeading.hidden = completed.length === 0;
+    travelBudgetSettlementStatus.textContent = outstanding.length
+      ? `${outstanding.length} payment${outstanding.length === 1 ? "" : "s"} remaining. These are suggestions only; no money moves.`
+      : completed.length
+        ? "All suggested payments are marked settled. No money was moved by Handy."
+        : "Everyone is settled up. No transfer is needed.";
+  }
+  travelBudgetCompletedHeading.hidden = travelBudgetCompletedSettlements.childElementCount === 0;
+  travelExpenseParticipantOptions.replaceChildren();
+  travelerNames.forEach((name, index) => {
+    const label = document.createElement("label");
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.name = "travelExpenseParticipant";
+    checkbox.value = String(index);
+    checkbox.checked = true;
+    checkbox.disabled = !activeTrip;
+    label.append(checkbox, document.createTextNode(name));
+    travelExpenseParticipantOptions.append(label);
+  });
+  const actualEntries = budget.expenses.filter((expense) => expense.actualEntered);
+  const comparedEstimate = actualEntries.reduce((sum, expense) => sum + (expense.estimatedAmount ?? expense.amount), 0);
+  const comparedActual = actualEntries.reduce((sum, expense) => sum + expense.amount, 0);
+  if (actualEntries.length) {
+    const variance = comparedActual - comparedEstimate;
+    travelBudgetVariance.textContent = variance > 0
+      ? `Over by ${formatBudgetAmount(variance, budget.currency)}`
+      : variance < 0
+        ? `Under by ${formatBudgetAmount(Math.abs(variance), budget.currency)}`
+        : "On estimate";
+    travelBudgetVarianceCard.dataset.variance = variance > 0 ? "over" : variance < 0 ? "under" : "even";
+    travelBudgetVarianceDetail.textContent = `Based on ${actualEntries.length} of ${budget.expenses.length} recorded costs.`;
+  } else {
+    travelBudgetVariance.textContent = "No actuals yet";
+    travelBudgetVarianceCard.dataset.variance = "pending";
+    travelBudgetVarianceDetail.textContent = "Enter actual costs to compare.";
+  }
   const usage = budget.limit > 0 ? Math.min(100, Math.max(0, (spent / budget.limit) * 100)) : 0;
   travelBudgetProgressBar.style.width = `${usage}%`;
   travelBudgetProgress.setAttribute("aria-valuenow", String(Math.round(usage)));
@@ -3193,7 +3401,14 @@ function renderTravelBudget() {
   travelExpenseList.replaceChildren();
   const categoryTotals = new Map();
   budget.expenses.forEach((expense) => {
-    categoryTotals.set(expense.category, (categoryTotals.get(expense.category) || 0) + expense.amount);
+    const totals = categoryTotals.get(expense.category) || { estimated: 0, actual: 0, actualCount: 0, expenseCount: 0 };
+    totals.estimated += expense.estimatedAmount ?? expense.amount;
+    totals.expenseCount += 1;
+    if (expense.actualEntered) {
+      totals.actual += expense.amount;
+      totals.actualCount += 1;
+    }
+    categoryTotals.set(expense.category, totals);
   });
   const categoryLabels = {
     transport: "Transport",
@@ -3203,12 +3418,27 @@ function renderTravelBudget() {
     shopping: "Shopping",
     other: "Other"
   };
+  const categoryLimits = budget.categoryLimits || {};
+  travelCategoryLimitAmount.value = categoryLimits[travelCategoryLimitCategory.value] === undefined
+    ? ""
+    : String(categoryLimits[travelCategoryLimitCategory.value]);
+  travelCategoryLimitList.replaceChildren();
+  Object.entries(categoryLimits).forEach(([category, limit]) => {
+    const totals = categoryTotals.get(category) || { estimated: 0, actual: 0, actualCount: 0, expenseCount: 0 };
+    const item = document.createElement("li");
+    const label = document.createElement("strong");
+    label.textContent = `${categoryLabels[category] || category}: limit ${formatBudgetAmount(limit, budget.currency)}`;
+    const detail = document.createElement("span");
+    detail.textContent = `Est. ${formatBudgetAmount(totals.estimated, budget.currency)} · Actual ${formatBudgetAmount(totals.actual, budget.currency)}`;
+    item.append(label, detail);
+    travelCategoryLimitList.append(item);
+  });
   travelExpenseCategoryList.replaceChildren();
   travelExpenseBreakdownEmpty.hidden = categoryTotals.size > 0;
   [...categoryTotals.entries()]
-    .sort(([, amountA], [, amountB]) => amountB - amountA)
-    .forEach(([category, amount]) => {
-      const percentage = spent > 0 ? (amount / spent) * 100 : 0;
+    .sort(([, totalsA], [, totalsB]) => totalsB.actual - totalsA.actual || totalsB.estimated - totalsA.estimated)
+    .forEach(([category, totals]) => {
+      const percentage = spent > 0 ? (totals.actual / spent) * 100 : 0;
       const item = document.createElement("li");
       item.className = "travel-expense-category";
       item.dataset.category = category;
@@ -3224,15 +3454,125 @@ function renderTravelBudget() {
       const barFill = document.createElement("span");
       barFill.style.width = `${percentage}%`;
       bar.append(barFill);
+      const costs = document.createElement("div");
+      costs.className = "travel-expense-category-costs";
       const total = document.createElement("strong");
-      total.textContent = `${formatBudgetAmount(amount, budget.currency)} · ${Math.round(percentage)}%`;
-      item.append(label, bar, total);
+      total.textContent = `Est. ${formatBudgetAmount(totals.estimated, budget.currency)} · Actual ${formatBudgetAmount(totals.actual, budget.currency)}`;
+      const detail = document.createElement("small");
+      detail.textContent = `Actual recorded for ${totals.actualCount} of ${totals.expenseCount} costs`;
+      const categoryLimit = categoryLimits[category];
+      if (categoryLimit !== undefined) {
+        const warning = document.createElement("small");
+        if (totals.actual > categoryLimit) {
+          warning.textContent = `Actual spending exceeds the ${formatBudgetAmount(categoryLimit, budget.currency)} limit.`;
+          warning.className = "over";
+          item.dataset.limitState = "over";
+        } else if (totals.estimated > categoryLimit) {
+          warning.textContent = `Estimate exceeds the ${formatBudgetAmount(categoryLimit, budget.currency)} limit.`;
+          warning.className = "over";
+          item.dataset.limitState = "over";
+        } else if (totals.actualCount < totals.expenseCount) {
+          warning.textContent = `Within limit so far; ${totals.expenseCount - totals.actualCount} cost${totals.expenseCount - totals.actualCount === 1 ? "" : "s"} pending.`;
+          warning.className = "pending";
+          item.dataset.limitState = "pending";
+        } else {
+          warning.textContent = `Within ${formatBudgetAmount(categoryLimit, budget.currency)} limit.`;
+          warning.className = "within";
+          item.dataset.limitState = "within";
+        }
+        costs.append(detail, warning);
+      } else {
+        costs.append(detail);
+      }
+      costs.prepend(total);
+      item.append(label, bar, costs);
       travelExpenseCategoryList.append(item);
+    });
+  const dailyTotals = new Map();
+  const itineraryByDay = new Map();
+  (activeTrip?.itinerary || []).forEach((event) => {
+    const eventDay = typeof event.dateTime === "string" ? event.dateTime.slice(0, 10) : "";
+    if (!eventDay) return;
+    const events = itineraryByDay.get(eventDay) || [];
+    events.push(event);
+    itineraryByDay.set(eventDay, events);
+  });
+  budget.expenses.forEach((expense) => {
+    const day = expense.date || "";
+    const totals = dailyTotals.get(day) || { estimated: 0, actual: 0, actualCount: 0, expenseCount: 0, entries: [] };
+    totals.estimated += expense.estimatedAmount ?? expense.amount;
+    totals.expenseCount += 1;
+    if (expense.actualEntered) {
+      totals.actual += expense.amount;
+      totals.actualCount += 1;
+    }
+    totals.entries.push(expense);
+    dailyTotals.set(day, totals);
+  });
+  travelExpenseDailyList.replaceChildren();
+  travelExpenseDailyEmpty.hidden = dailyTotals.size > 0;
+  [...dailyTotals.entries()]
+    .sort(([dayA], [dayB]) => dayA && dayB ? dayA.localeCompare(dayB) : dayA ? -1 : dayB ? 1 : 0)
+    .forEach(([day, totals]) => {
+      const row = document.createElement("li");
+      const disclosure = document.createElement("details");
+      disclosure.className = "travel-expense-day";
+      const summary = document.createElement("summary");
+      const label = document.createElement("strong");
+      label.textContent = day ? formatTripDate(day) : "Date not set";
+      const amounts = document.createElement("span");
+      amounts.textContent = `Est. ${formatBudgetAmount(totals.estimated, budget.currency)} · Actual ${formatBudgetAmount(totals.actual, budget.currency)}`;
+      const detail = document.createElement("small");
+      detail.textContent = `Actual recorded for ${totals.actualCount} of ${totals.expenseCount} costs`;
+      const summaryCopy = document.createElement("span");
+      summaryCopy.className = "travel-expense-day-summary-copy";
+      summaryCopy.append(label, amounts, detail);
+      summary.append(summaryCopy);
+      const itineraryEvents = day ? itineraryByDay.get(day) || [] : [];
+      if (itineraryEvents.length) {
+        const itinerarySection = document.createElement("div");
+        itinerarySection.className = "travel-expense-day-itinerary";
+        const heading = document.createElement("strong");
+        heading.textContent = "Itinerary that day";
+        const eventsList = document.createElement("ul");
+        itineraryEvents
+          .slice()
+          .sort((eventA, eventB) => eventA.dateTime.localeCompare(eventB.dateTime))
+          .forEach((event) => {
+            const eventItem = document.createElement("li");
+            const eventTitle = document.createElement("strong");
+            eventTitle.textContent = event.title;
+            const eventDetails = document.createElement("span");
+            eventDetails.textContent = [formatItineraryDateTime(event.dateTime), event.location].filter(Boolean).join(" · ");
+            eventItem.append(eventTitle, eventDetails);
+            eventsList.append(eventItem);
+          });
+        itinerarySection.append(heading, eventsList);
+        disclosure.append(summary, itinerarySection);
+      } else {
+        disclosure.append(summary);
+      }
+      const costs = document.createElement("ul");
+      costs.className = "travel-expense-day-costs";
+      totals.entries.forEach((expense) => {
+        const cost = document.createElement("li");
+        const name = document.createElement("strong");
+        name.textContent = expense.title;
+        const category = document.createElement("span");
+        category.textContent = categoryLabels[expense.category] || expense.category;
+        const amount = document.createElement("span");
+        amount.textContent = `Est. ${formatBudgetAmount(expense.estimatedAmount ?? expense.amount, budget.currency)} · Actual ${expense.actualEntered ? formatBudgetAmount(expense.amount, budget.currency) : "not entered"}`;
+        cost.append(name, category, amount);
+        costs.append(cost);
+      });
+      disclosure.append(costs);
+      row.append(disclosure);
+      travelExpenseDailyList.append(row);
     });
   if (activeTrip && budget.expenses.length === 0) {
     const empty = document.createElement("li");
     empty.className = "travel-expense-empty";
-    empty.textContent = "No expenses yet. Add one when you spend.";
+    empty.textContent = "No costs recorded yet. Add one when planning or after you pay.";
     travelExpenseList.append(empty);
   }
   budget.expenses.forEach((expense) => {
@@ -3243,11 +3583,208 @@ function renderTravelBudget() {
     const title = document.createElement("strong");
     title.textContent = expense.title;
     const category = document.createElement("span");
-    category.textContent = expense.category;
+    const transportTypeLabels = {
+      "own-car": "Own car",
+      "public-transit": "Public transport",
+      boat: "Boat / ferry",
+      taxi: "Taxi / rideshare",
+      other: "Other transport"
+    };
+    const transportLabel = expense.category === "transport" && expense.transportType && expense.transportType !== "manual"
+      ? ` · ${transportTypeLabels[expense.transportType] || "Transport"}`
+      : "";
+    category.textContent = `${categoryLabels[expense.category] || expense.category}${transportLabel} · est. ${formatBudgetAmount(expense.estimatedAmount ?? expense.amount, budget.currency)}`;
     copy.append(title, category);
-    const amount = document.createElement("strong");
-    amount.className = "travel-expense-amount";
-    amount.textContent = formatBudgetAmount(expense.amount, budget.currency);
+    if (expense.date) {
+      const expenseDate = document.createElement("span");
+      expenseDate.className = "travel-expense-date";
+      expenseDate.textContent = formatTripDate(expense.date);
+      copy.append(expenseDate);
+    }
+    const varianceLabel = document.createElement("span");
+    varianceLabel.className = "travel-expense-variance";
+    if (expense.actualEntered) {
+      const difference = expense.amount - (expense.estimatedAmount ?? expense.amount);
+      varianceLabel.classList.add(difference > 0 ? "over" : difference < 0 ? "under" : "even");
+      varianceLabel.textContent = difference > 0
+        ? `Over estimate by ${formatBudgetAmount(difference, budget.currency)}`
+        : difference < 0
+          ? `Under estimate by ${formatBudgetAmount(Math.abs(difference), budget.currency)}`
+          : "On estimate";
+    } else {
+      varianceLabel.textContent = "Actual not entered";
+    }
+    copy.append(varianceLabel);
+    const payer = document.createElement("select");
+    payer.className = "travel-expense-payer";
+    payer.setAttribute("aria-label", `Who paid for ${expense.title}`);
+    const noPayer = document.createElement("option");
+    noPayer.value = "";
+    noPayer.textContent = "Who paid? (optional)";
+    payer.append(noPayer);
+    travelerNames.forEach((name, index) => {
+      const option = document.createElement("option");
+      option.value = String(index);
+      option.textContent = name;
+      payer.append(option);
+    });
+    payer.value = Number.isInteger(expense.paidBy) ? String(expense.paidBy) : "";
+    payer.addEventListener("change", () => {
+      const paidBy = payer.value === "" ? null : Number(payer.value);
+      const currentBudget = getActiveBudget();
+      persistActiveBudget({
+        ...currentBudget,
+        expenses: currentBudget.expenses.map((entry) => entry.id === expense.id ? { ...entry, paidBy } : entry)
+      });
+    });
+    copy.append(payer);
+    const editPanel = document.createElement("div");
+    editPanel.className = "travel-expense-editor";
+    editPanel.hidden = true;
+    const makeEditorField = (labelText, control) => {
+      const label = document.createElement("label");
+      label.append(document.createTextNode(labelText), control);
+      return label;
+    };
+    const editTitle = document.createElement("input");
+    editTitle.type = "text";
+    editTitle.maxLength = 80;
+    editTitle.value = expense.title;
+    editTitle.setAttribute("aria-label", `Edit title for ${expense.title}`);
+    const editDate = document.createElement("input");
+    editDate.type = "date";
+    editDate.value = expense.date || "";
+    editDate.setAttribute("aria-label", `Edit date for ${expense.title}`);
+    const editEstimate = document.createElement("input");
+    editEstimate.type = "number";
+    editEstimate.min = "0";
+    editEstimate.max = "100000000";
+    editEstimate.step = "0.01";
+    editEstimate.value = String(expense.estimatedAmount ?? expense.amount);
+    editEstimate.setAttribute("aria-label", `Edit estimate for ${expense.title}`);
+    const editCategory = document.createElement("select");
+    Object.entries(categoryLabels).forEach(([value, name]) => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = name;
+      editCategory.append(option);
+    });
+    editCategory.value = expense.category;
+    editCategory.setAttribute("aria-label", `Edit category for ${expense.title}`);
+    const editTransport = document.createElement("select");
+    [["manual", "Manual estimate"], ["own-car", "Own car"], ["public-transit", "Public transport"], ["boat", "Boat or ferry"], ["taxi", "Taxi or rideshare"], ["other", "Other transport"]]
+      .forEach(([value, name]) => {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = name;
+        editTransport.append(option);
+      });
+    editTransport.value = expense.transportType || "manual";
+    editTransport.setAttribute("aria-label", `Edit transport type for ${expense.title}`);
+    const editParticipants = document.createElement("div");
+    editParticipants.className = "travel-expense-edit-participants";
+    const participantSet = new Set(expense.participants || travelerNames.map((_, index) => index));
+    travelerNames.forEach((name, index) => {
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.value = String(index);
+      checkbox.checked = participantSet.has(index);
+      label.append(checkbox, document.createTextNode(name));
+      editParticipants.append(label);
+    });
+    editPanel.append(
+      makeEditorField("Cost name", editTitle),
+      makeEditorField("Date (optional)", editDate),
+      makeEditorField("Estimated cost", editEstimate),
+      makeEditorField("Category", editCategory),
+      makeEditorField("Transport type", editTransport),
+      makeEditorField("Shared by", editParticipants)
+    );
+    const editActions = document.createElement("div");
+    editActions.className = "travel-expense-editor-actions";
+    const saveEdit = document.createElement("button");
+    saveEdit.type = "button";
+    saveEdit.textContent = "Save changes";
+    const cancelEdit = document.createElement("button");
+    cancelEdit.type = "button";
+    cancelEdit.textContent = "Cancel";
+    editActions.append(saveEdit, cancelEdit);
+    editPanel.append(editActions);
+    const actions = document.createElement("div");
+    actions.className = "travel-expense-actions";
+    const editButton = document.createElement("button");
+    editButton.type = "button";
+    editButton.className = "travel-expense-edit-button";
+    editButton.textContent = "Edit";
+    editButton.setAttribute("aria-label", `Edit ${expense.title}`);
+    editButton.addEventListener("click", () => {
+      editPanel.hidden = false;
+      editButton.hidden = true;
+      editTitle.focus();
+    });
+    cancelEdit.addEventListener("click", () => {
+      editPanel.hidden = true;
+      editButton.hidden = false;
+    });
+    saveEdit.addEventListener("click", () => {
+      const titleValue = editTitle.value.trim();
+      const estimateValue = Number(editEstimate.value);
+      const participants = [...editParticipants.querySelectorAll('input[type="checkbox"]:checked')]
+        .map((checkbox) => Number(checkbox.value));
+      if (!titleValue || titleValue.length > 80) {
+    travelBudgetStatus.textContent = "Enter a cost name up to 80 characters.";
+        editTitle.focus();
+        return;
+      }
+      if (!Number.isFinite(estimateValue) || estimateValue < 0 || estimateValue > 100000000) {
+        travelBudgetStatus.textContent = "Enter a valid estimate from 0 to 100,000,000.";
+        editEstimate.focus();
+        return;
+      }
+      if (!participants.length) {
+        travelBudgetStatus.textContent = "Choose at least one traveler to share this cost.";
+        return;
+      }
+      const currentBudget = getActiveBudget();
+      persistActiveBudget({
+        ...currentBudget,
+        expenses: currentBudget.expenses.map((entry) => entry.id === expense.id ? {
+          ...entry,
+          title: titleValue,
+          date: editDate.value,
+          estimatedAmount: estimateValue,
+          category: editCategory.value,
+          participants,
+          ...(editCategory.value === "transport" ? { transportType: editTransport.value } : { transportType: undefined, transportDetails: undefined }),
+          ...(editCategory.value === "transport" && editTransport.value !== "own-car" ? { transportDetails: undefined } : {})
+        } : entry)
+      });
+      travelBudgetStatus.textContent = `Updated "${titleValue}".`;
+    });
+    const amount = document.createElement("input");
+    amount.className = "travel-expense-actual-input";
+    amount.type = "number";
+    amount.min = "0";
+    amount.step = "0.01";
+    amount.value = expense.actualEntered ? String(expense.amount) : "";
+    amount.placeholder = "Not paid";
+    amount.setAttribute("aria-label", `Actual paid for ${expense.title}`);
+    amount.title = `Actual paid (${budget.currency}); update this after the trip`;
+    amount.addEventListener("change", () => {
+      const actualEntered = amount.value.trim() !== "";
+      const actualAmount = actualEntered ? Number(amount.value) : 0;
+      if (!Number.isFinite(actualAmount) || actualAmount < 0 || actualAmount > 100000000) {
+        amount.value = expense.actualEntered ? String(expense.amount) : "";
+        travelBudgetStatus.textContent = "Enter a valid actual amount.";
+        return;
+      }
+      const currentBudget = getActiveBudget();
+      persistActiveBudget({
+        ...currentBudget,
+        expenses: currentBudget.expenses.map((entry) => entry.id === expense.id ? { ...entry, amount: actualAmount, actualEntered } : entry)
+      });
+    });
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "travel-expense-remove";
@@ -3270,22 +3807,75 @@ function renderTravelBudget() {
         }
       });
     });
-    item.append(copy, amount, remove);
+    actions.append(editButton, remove);
+    item.append(copy, amount, actions, editPanel);
     travelExpenseList.append(item);
   });
   const isReady = Boolean(activeTrip);
   [
     travelBudgetLimit,
     travelBudgetCurrency,
+    travelBudgetTravelers,
+    travelBudgetTravelerNames,
+    travelCategoryLimitCategory,
+    travelCategoryLimitAmount,
+    saveTravelCategoryLimitButton,
     travelExpenseTitle,
+    travelExpenseDate,
+    travelExpenseEstimate,
     travelExpenseAmount,
     travelExpenseCategory,
+    travelExpenseTransportType,
     addTravelExpense
   ].forEach((element) => { element.disabled = !isReady; });
+  updateTravelTransportEstimator();
   travelBudgetStatus.textContent = isReady
-    ? `${budget.expenses.length} expense${budget.expenses.length === 1 ? "" : "s"} saved`
-    : "Save the trip before tracking expenses.";
+    ? `${budget.expenses.length} cost${budget.expenses.length === 1 ? "" : "s"} recorded · manual tracking only`
+    : "Save the trip before tracking costs.";
 }
+
+function updateTravelSettlement(key, settled) {
+  const budget = getActiveBudget();
+  const settledTransfers = new Set(budget.settledTransfers || []);
+  if (settled) settledTransfers.add(key);
+  else settledTransfers.delete(key);
+  persistActiveBudget({ ...budget, settledTransfers: [...settledTransfers] });
+}
+
+async function copyTravelSettlementSummary() {
+  const activeTrip = getActiveTravelKit();
+  const budget = getActiveBudget();
+  if (!activeTrip) return;
+  const travelerNames = getBudgetTravelerNames(budget);
+  const balances = getTravelActualBalances(budget, travelerNames.length);
+  const originalPlan = createTravelSettlementPlan(balances);
+  const settledKeys = new Set(budget.settledTransfers || []);
+  const settled = originalPlan.filter((transfer) => settledKeys.has(transfer.key));
+  settled.forEach((transfer) => {
+    balances[transfer.from] += transfer.cents;
+    balances[transfer.to] -= transfer.cents;
+  });
+  const pending = createTravelSettlementPlan(balances);
+  const formatTransfer = (transfer) => `${travelerNames[transfer.from]} pays ${travelerNames[transfer.to]} ${formatBudgetAmount(transfer.cents / 100, budget.currency)}`;
+  const lines = [
+    `${activeTrip.name} · settlement summary`,
+    "",
+    "Still to settle:",
+    ...(pending.length ? pending.map((transfer) => `• ${formatTransfer(transfer)}`) : ["• No payments remaining."]),
+    ...(settled.length ? ["", "Marked settled:", ...settled.map((transfer) => `• ${formatTransfer(transfer)}`)] : []),
+    "",
+    "Suggested split only. No money was moved by UseHandy."
+  ];
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
+    await navigator.clipboard.writeText(lines.join("\n"));
+    travelBudgetSettlementCopyStatus.textContent = "Settlement summary copied.";
+  } catch {
+    travelBudgetSettlementCopyStatus.textContent = "Could not copy. Check clipboard permissions and try again.";
+  }
+}
+
+copyTravelSettlementSummaryButton.addEventListener("click", copyTravelSettlementSummary);
 
 travelBudgetLimit.addEventListener("change", () => {
   const budget = getActiveBudget();
@@ -3301,36 +3891,183 @@ travelBudgetCurrency.addEventListener("change", () => {
   persistActiveBudget({ ...getActiveBudget(), currency: travelBudgetCurrency.value });
 });
 
+travelBudgetTravelers.addEventListener("change", () => {
+  const travelers = Number(travelBudgetTravelers.value);
+  if (!Number.isInteger(travelers) || travelers < 1 || travelers > 100) {
+    travelBudgetStatus.textContent = "Enter a whole number of travelers from 1 to 100.";
+    travelBudgetTravelers.value = String(getActiveBudget().travelers || 1);
+    return;
+  }
+  const budget = getActiveBudget();
+  const expenses = budget.expenses.map((expense) => {
+    const participants = (expense.participants || Array.from({ length: budget.travelers || 1 }, (_, index) => index))
+      .filter((index) => index < travelers);
+    return {
+      ...expense,
+      participants: participants.length ? participants : [0],
+      paidBy: Number.isInteger(expense.paidBy) && expense.paidBy < travelers ? expense.paidBy : null
+    };
+  });
+  persistActiveBudget({ ...budget, travelers, expenses });
+  travelBudgetStatus.textContent = "Traveler count updated; expense splits were adjusted to the remaining travelers.";
+});
+
+travelCategoryLimitCategory.addEventListener("change", () => {
+  const limit = getActiveBudget().categoryLimits?.[travelCategoryLimitCategory.value];
+  travelCategoryLimitAmount.value = limit === undefined ? "" : String(limit);
+});
+
+saveTravelCategoryLimitButton.addEventListener("click", () => {
+  if (!getActiveTravelKit()) return;
+  const category = travelCategoryLimitCategory.value;
+  const categoryLimits = { ...getActiveBudget().categoryLimits };
+  if (travelCategoryLimitAmount.value.trim() === "") {
+    delete categoryLimits[category];
+    persistActiveBudget({ ...getActiveBudget(), categoryLimits });
+    travelCategoryLimitStatus.textContent = `Removed the ${category} limit.`;
+    return;
+  }
+  const limit = Number(travelCategoryLimitAmount.value);
+  if (!Number.isFinite(limit) || limit < 0 || limit > 100000000) {
+    travelCategoryLimitStatus.textContent = "Enter a valid limit from 0 to 100,000,000.";
+    return;
+  }
+  categoryLimits[category] = limit;
+  persistActiveBudget({ ...getActiveBudget(), categoryLimits });
+  travelCategoryLimitStatus.textContent = `Saved the ${category} limit at ${formatBudgetAmount(limit, getActiveBudget().currency)}.`;
+});
+
+travelBudgetTravelerNames.addEventListener("change", () => {
+  const budget = getActiveBudget();
+  const travelerNames = travelBudgetTravelerNames.value.split(",")
+    .map((name) => name.trim().slice(0, 60))
+    .filter(Boolean)
+    .slice(0, budget.travelers || 1);
+  persistActiveBudget({ ...budget, travelerNames });
+});
+
 function addTravelBudgetExpense() {
   const activeTrip = getActiveTravelKit();
   if (!activeTrip) return;
   const title = travelExpenseTitle.value.trim();
-  const amount = Number(travelExpenseAmount.value);
+  const estimatedAmount = Number(travelExpenseEstimate.value);
+  const amount = travelExpenseAmount.value.trim() === "" ? 0 : Number(travelExpenseAmount.value);
   if (!title) {
-    travelBudgetStatus.textContent = "Enter an expense title.";
+    travelBudgetStatus.textContent = "Enter a cost name.";
     return;
   }
-  if (!Number.isFinite(amount) || amount < 0) {
-    travelBudgetStatus.textContent = "Enter a valid expense amount.";
+  if (!Number.isFinite(estimatedAmount) || estimatedAmount < 0 || estimatedAmount > 100000000) {
+    travelBudgetStatus.textContent = "Enter a valid estimated cost.";
+    return;
+  }
+  if (!Number.isFinite(amount) || amount < 0 || amount > 100000000) {
+    travelBudgetStatus.textContent = "Enter a valid actual amount.";
     return;
   }
   const budget = getActiveBudget();
   if (budget.expenses.length >= maximumBudgetExpenses) {
-    travelBudgetStatus.textContent = `You can save up to ${maximumBudgetExpenses} expenses.`;
+    travelBudgetStatus.textContent = `You can track up to ${maximumBudgetExpenses} trip costs.`;
     return;
   }
+  const participants = [...travelExpenseParticipantOptions.querySelectorAll('input[name="travelExpenseParticipant"]:checked')]
+    .map((checkbox) => Number(checkbox.value));
+  if (!participants.length) {
+    travelBudgetStatus.textContent = "Choose at least one traveler to split this cost.";
+    return;
+  }
+  const carDistanceKm = Number(travelCarDistance.value);
+  const carFuelEfficiency = Number(travelCarEfficiency.value);
+  const carFuelPrice = Number(travelCarFuelPrice.value);
+  const carExtras = travelCarExtras.value.trim() === "" ? 0 : Number(travelCarExtras.value);
+  const hasCarInputs = travelCarDistance.value !== ""
+    && travelCarEfficiency.value !== ""
+    && travelCarFuelPrice.value !== ""
+    && Number.isFinite(carDistanceKm) && carDistanceKm > 0
+    && Number.isFinite(carFuelEfficiency) && carFuelEfficiency > 0
+    && Number.isFinite(carFuelPrice) && carFuelPrice >= 0
+    && Number.isFinite(carExtras) && carExtras >= 0;
+  const transportDetails = travelExpenseTransportType.value === "own-car" && hasCarInputs ? {
+    distanceKm: carDistanceKm,
+    fuelEfficiencyKmPerLiter: carFuelEfficiency,
+    fuelPricePerLiter: carFuelPrice,
+    extras: carExtras
+  } : undefined;
   const expense = {
     id: globalThis.crypto?.randomUUID?.()
       || `expense-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
     title,
+    date: travelExpenseDate.value,
     amount,
-    category: travelExpenseCategory.value
+    actualEntered: travelExpenseAmount.value.trim() !== "",
+    estimatedAmount,
+    participants,
+    paidBy: null,
+    category: travelExpenseCategory.value,
+    ...(travelExpenseCategory.value === "transport" ? {
+      transportType: travelExpenseTransportType.value,
+      ...(transportDetails ? { transportDetails } : {})
+    } : {})
   };
   if (!persistActiveBudget({ ...budget, expenses: [...budget.expenses, expense] })) return;
   travelExpenseTitle.value = "";
+  travelExpenseDate.value = "";
+  travelExpenseEstimate.value = "";
   travelExpenseAmount.value = "";
-  travelBudgetStatus.textContent = "Expense added.";
+  travelCarDistance.value = "";
+  travelCarEfficiency.value = "";
+  travelCarFuelPrice.value = "";
+  travelCarExtras.value = "";
+  travelBudgetStatus.textContent = "Estimated cost added. Update actual paid when you know it.";
 }
+
+function updateTravelTransportEstimator() {
+  const isTransport = travelExpenseCategory.value === "transport";
+  travelExpenseTransportType.disabled = !isTransport || !getActiveTravelKit();
+  travelCarEstimator.hidden = !isTransport || travelExpenseTransportType.value !== "own-car";
+  if (travelCarEstimator.hidden) return;
+  const distanceKm = Number(travelCarDistance.value);
+  const fuelEfficiency = Number(travelCarEfficiency.value);
+  const fuelPrice = Number(travelCarFuelPrice.value);
+  const extras = travelCarExtras.value.trim() === "" ? 0 : Number(travelCarExtras.value);
+  if (!(distanceKm > 0) || !(fuelEfficiency > 0) || !(fuelPrice >= 0) || !(extras >= 0)) {
+    travelCarEstimateStatus.textContent = "Enter distance, fuel efficiency, and fuel price to calculate an estimate.";
+    return;
+  }
+  const estimate = (distanceKm / fuelEfficiency) * fuelPrice + extras;
+  if (!Number.isFinite(estimate) || estimate > 100000000) {
+    travelCarEstimateStatus.textContent = "Those values are too large to calculate.";
+    return;
+  }
+  travelExpenseEstimate.value = estimate.toFixed(2);
+  travelCarEstimateStatus.textContent = `Estimated fuel, tolls, and parking: ${formatBudgetAmount(estimate, travelBudgetCurrency.value)}. Uses the fuel price you entered, not live market data.`;
+}
+
+[travelExpenseCategory, travelExpenseTransportType].forEach((element) => {
+  element.addEventListener("change", updateTravelTransportEstimator);
+});
+[travelCarDistance, travelCarEfficiency, travelCarFuelPrice, travelCarExtras].forEach((element) => {
+  element.addEventListener("input", updateTravelTransportEstimator);
+});
+travelBudgetCurrency.addEventListener("change", updateTravelTransportEstimator);
+
+document.querySelectorAll("[data-transport-preset]").forEach((button) => {
+  button.addEventListener("click", () => {
+    travelExpenseTitle.value = button.dataset.transportPreset;
+    travelExpenseCategory.value = "transport";
+    travelExpenseTransportType.value = button.dataset.transportType;
+    travelExpenseEstimate.value = "";
+    travelExpenseAmount.value = "";
+    travelCarDistance.value = "";
+    travelCarEfficiency.value = "";
+    travelCarFuelPrice.value = "";
+    travelCarExtras.value = "";
+    travelExpenseCategory.dispatchEvent(new Event("change", { bubbles: true }));
+    travelExpenseTransportType.dispatchEvent(new Event("change", { bubbles: true }));
+    updateTravelTransportEstimator();
+    travelExpenseEstimate.focus();
+    travelBudgetStatus.textContent = `Added ${button.dataset.transportPreset} to the expense form. Enter the estimate and choose who shares it.`;
+  });
+});
 
 let travelKitSaveInProgress = false;
 travelKitForm.addEventListener("submit", async (event) => {
@@ -3811,16 +4548,52 @@ function validateTravelItinerary(value) {
   });
 }
 
+function isValidTravelExpenseDate(value) {
+  if (value === "") return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T12:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 function validateTravelBudget(value) {
   const currencyCodes = new Set(["USD", "EUR", "GBP", "JPY", "AUD", "CAD", "CHF", "CNY", "INR", "PHP", "SGD", "AED", "NZD"]);
   const categories = new Set(["transport", "lodging", "food", "activities", "shopping", "other"]);
-  if (value === undefined) return { limit: 0, currency: "USD", expenses: [] };
+  if (value === undefined) return { limit: 0, currency: "USD", travelers: 1, travelerNames: [], categoryLimits: {}, expenses: [], settledTransfers: [] };
   if (!isBackupRecord(value) || !Number.isFinite(value.limit) || value.limit < 0 || value.limit > 100000000) {
     throw new Error("Trip budget limit is invalid.");
   }
   if (!currencyCodes.has(value.currency) || !Array.isArray(value.expenses) || value.expenses.length > maximumBudgetExpenses) {
     throw new Error("Trip budget data is invalid.");
   }
+  if (value.travelers !== undefined && (!Number.isInteger(value.travelers) || value.travelers < 1 || value.travelers > 100)) {
+    throw new Error("Trip budget traveler count is invalid.");
+  }
+  const travelers = value.travelers ?? 1;
+  const categoryCodes = ["transport", "lodging", "food", "activities", "shopping", "other"];
+  const categoryLimits = value.categoryLimits ?? {};
+  if (!isBackupRecord(categoryLimits) || Object.entries(categoryLimits).some(([category, amount]) =>
+    !categoryCodes.includes(category) || !Number.isFinite(amount) || amount < 0 || amount > 100000000
+  )) throw new Error("Trip category limits are invalid.");
+  if (value.travelerNames !== undefined && (
+    !Array.isArray(value.travelerNames)
+    || value.travelerNames.length > travelers
+    || value.travelerNames.some((name) => typeof name !== "string" || name.trim().length > 60)
+  )) throw new Error("Trip traveler names are invalid.");
+  if (value.settledTransfers !== undefined && (
+    !Array.isArray(value.settledTransfers)
+    || value.settledTransfers.length > 100
+    || value.settledTransfers.some((key) => {
+      if (typeof key !== "string") return true;
+      const match = /^(\d+)-(\d+)-(\d+)$/.exec(key);
+      return !match
+        || Number(match[1]) >= travelers
+        || Number(match[2]) >= travelers
+        || match[1] === match[2]
+        || Number(match[3]) <= 0
+        || Number(match[3]) > 10000000000000;
+    })
+    || new Set(value.settledTransfers).size !== value.settledTransfers.length
+  )) throw new Error("Settled trip transfers are invalid.");
   const ids = new Set();
   const expenses = value.expenses.map((expense) => {
     if (
@@ -3831,21 +4604,62 @@ function validateTravelBudget(value) {
       || typeof expense.title !== "string"
       || !expense.title.trim()
       || expense.title.trim().length > 80
+      || (expense.date !== undefined && (typeof expense.date !== "string" || !isValidTravelExpenseDate(expense.date)))
       || !Number.isFinite(expense.amount)
       || expense.amount < 0
       || expense.amount > 100000000
+      || (expense.estimatedAmount !== undefined && (!Number.isFinite(expense.estimatedAmount) || expense.estimatedAmount < 0 || expense.estimatedAmount > 100000000))
+      || (expense.actualEntered !== undefined && typeof expense.actualEntered !== "boolean")
+      || (expense.participants !== undefined && (
+        !Array.isArray(expense.participants)
+        || expense.participants.length === 0
+        || expense.participants.some((index) => !Number.isInteger(index) || index < 0 || index >= travelers)
+        || new Set(expense.participants).size !== expense.participants.length
+      ))
+      || (expense.paidBy !== undefined && expense.paidBy !== null && (!Number.isInteger(expense.paidBy) || expense.paidBy < 0 || expense.paidBy >= travelers))
       || !categories.has(expense.category)
+      || (expense.transportType !== undefined && !["manual", "own-car", "public-transit", "boat", "taxi", "other"].includes(expense.transportType))
+      || (expense.transportDetails !== undefined && (
+        !isBackupRecord(expense.transportDetails)
+        || !Number.isFinite(expense.transportDetails.distanceKm)
+        || expense.transportDetails.distanceKm <= 0
+        || expense.transportDetails.distanceKm > 1000000
+        || !Number.isFinite(expense.transportDetails.fuelEfficiencyKmPerLiter)
+        || expense.transportDetails.fuelEfficiencyKmPerLiter <= 0
+        || expense.transportDetails.fuelEfficiencyKmPerLiter > 1000
+        || !Number.isFinite(expense.transportDetails.fuelPricePerLiter)
+        || expense.transportDetails.fuelPricePerLiter < 0
+        || expense.transportDetails.fuelPricePerLiter > 1000000
+        || !Number.isFinite(expense.transportDetails.extras)
+        || expense.transportDetails.extras < 0
+        || expense.transportDetails.extras > 100000000
+      ))
     ) throw new Error("A trip expense is invalid.");
     if (ids.has(expense.id)) throw new Error("Trip expense IDs must be unique.");
     ids.add(expense.id);
     return {
       id: expense.id,
       title: expense.title.trim(),
+      date: expense.date || "",
       amount: expense.amount,
-      category: expense.category
+      actualEntered: expense.actualEntered === undefined ? expense.amount > 0 : expense.actualEntered,
+      estimatedAmount: expense.estimatedAmount === undefined ? expense.amount : expense.estimatedAmount,
+      participants: expense.participants === undefined ? Array.from({ length: travelers }, (_, index) => index) : [...expense.participants],
+      paidBy: expense.paidBy ?? null,
+      category: expense.category,
+      ...(expense.transportType ? { transportType: expense.transportType } : {}),
+      ...(expense.transportDetails ? { transportDetails: { ...expense.transportDetails } } : {})
     };
   });
-  return { limit: value.limit, currency: value.currency, expenses };
+  return {
+    limit: value.limit,
+    currency: value.currency,
+    travelers,
+    travelerNames: (value.travelerNames || []).map((name) => name.trim()),
+    categoryLimits,
+    settledTransfers: value.settledTransfers || [],
+    expenses
+  };
 }
 
 function validateTravelKitStore(value) {
@@ -3859,7 +4673,7 @@ function validateTravelKitStore(value) {
         ...validateTravelKit(value),
         checklist: [],
         itinerary: [],
-        budget: { limit: 0, currency: "USD", expenses: [] }
+        budget: { limit: 0, currency: "USD", travelers: 1, expenses: [] }
       }]
     };
   }

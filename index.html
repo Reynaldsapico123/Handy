@@ -691,7 +691,7 @@
           </p>
           <details class="travel-kit-disclosure travel-kit-planning-details" id="travelKitPlanningDetails">
             <summary>
-              <span><strong>Open trip planning tools</strong><small>Packing checklist · itinerary · expenses</small></span>
+              <span><strong>Open trip planning tools</strong><small>Packing checklist · itinerary · trip costs</small></span>
             </summary>
           <label class="travel-kit-note">
             Optional note or link for the trip QR code
@@ -797,9 +797,9 @@
           </div>
           <div class="travel-budget" id="travelBudget">
             <div class="travel-budget-heading">
-              <h3>Trip budget</h3>
-              <span id="travelBudgetStatus" role="status" aria-live="polite">Save the trip before tracking expenses.</span>
-              <button type="button" class="travel-expense-export" id="exportTravelExpenses" disabled>Export expenses .csv</button>
+              <h3>Trip costs &amp; budget</h3>
+              <span id="travelBudgetStatus" role="status" aria-live="polite">Save the trip to track costs manually.</span>
+              <button type="button" class="travel-expense-export" id="exportTravelExpenses" disabled>Export costs .csv</button>
             </div>
             <div class="travel-budget-summary">
               <label>
@@ -824,6 +824,20 @@
                   <option value="NZD">NZD</option>
                 </select>
               </label>
+              <label>
+                Travelers
+                <input id="travelBudgetTravelers" type="number" min="1" max="100" step="1" value="1" aria-describedby="travelBudgetTravelersHint">
+                <small id="travelBudgetTravelersHint">Set the group size for trip averages and expense splits.</small>
+              </label>
+              <label>
+                Traveler names (optional)
+                <input id="travelBudgetTravelerNames" type="text" maxlength="1200" placeholder="Alex, Jamie, Sam" aria-describedby="travelBudgetTravelerNamesHint">
+                <small id="travelBudgetTravelerNamesHint">Separate names with commas; unnamed travelers get a numbered label.</small>
+              </label>
+              <div class="travel-budget-total">
+                <span>Estimated</span>
+                <strong id="travelBudgetEstimated">0</strong>
+              </div>
               <div class="travel-budget-total">
                 <span>Spent</span>
                 <strong id="travelBudgetSpent">0</strong>
@@ -832,22 +846,92 @@
                 <span>Remaining</span>
                 <strong id="travelBudgetRemaining">0</strong>
               </div>
+              <div class="travel-budget-total">
+                <span>Average estimate per traveler</span>
+                <strong id="travelBudgetEstimatedPerTraveler">0</strong>
+              </div>
+              <div class="travel-budget-total">
+                <span>Average spend per traveler</span>
+                <strong id="travelBudgetSpentPerTraveler">0</strong>
+              </div>
+              <div class="travel-budget-total travel-budget-variance" id="travelBudgetVarianceCard" data-variance="pending">
+                <span>Actual vs. estimate</span>
+                <strong id="travelBudgetVariance">No actuals yet</strong>
+                <small id="travelBudgetVarianceDetail">Enter actual costs to compare.</small>
+              </div>
+            </div>
+            <div class="travel-budget-traveler-breakdown" id="travelBudgetTravelerBreakdownSection">
+              <h4>Share by traveler</h4>
+              <ul id="travelBudgetTravelerBreakdown"></ul>
+            </div>
+            <div class="travel-budget-settlements" id="travelBudgetSettlements">
+              <h4>Settle up</h4>
+              <p id="travelBudgetSettlementStatus" role="status" aria-live="polite">Record actual costs and who paid to see suggested transfers. No money is moved.</p>
+              <button type="button" id="copyTravelSettlementSummary" disabled>Copy settlement summary</button>
+              <p id="travelBudgetSettlementCopyStatus" role="status" aria-live="polite"></p>
+              <ul id="travelBudgetSettlementList"></ul>
+              <h5 id="travelBudgetCompletedHeading" hidden>Marked settled</h5>
+              <ul id="travelBudgetCompletedSettlements"></ul>
             </div>
             <div class="travel-budget-progress" id="travelBudgetProgress" aria-label="Budget usage" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
               <span id="travelBudgetProgressBar"></span>
             </div>
             <div class="travel-expense-breakdown" id="travelExpenseBreakdown" aria-label="Spending by category">
               <h4>Spending by category</h4>
+              <div class="travel-category-limit-form">
+                <label>
+                  Category limit
+                  <select id="travelCategoryLimitCategory">
+                    <option value="transport">Transport</option>
+                    <option value="lodging">Lodging</option>
+                    <option value="food">Food</option>
+                    <option value="activities">Activities</option>
+                    <option value="shopping">Shopping</option>
+                    <option value="other">Other</option>
+                  </select>
+                </label>
+                <label>
+                  Limit (optional)
+                  <input id="travelCategoryLimitAmount" type="number" min="0" max="100000000" step="0.01" placeholder="300">
+                </label>
+                <button type="button" id="saveTravelCategoryLimit">Save limit</button>
+                <small id="travelCategoryLimitStatus" role="status" aria-live="polite">Leave blank and save to remove this category limit.</small>
+              </div>
+              <ul id="travelCategoryLimitList" class="travel-category-limit-list"></ul>
               <p id="travelExpenseBreakdownEmpty">No category spending yet.</p>
               <ul id="travelExpenseCategoryList"></ul>
+              <h4 class="travel-daily-breakdown-heading">Spending by day</h4>
+              <p id="travelExpenseDailyEmpty">Add dates to trip costs to see daily totals.</p>
+              <ul id="travelExpenseDailyList" class="travel-expense-daily-list"></ul>
+            </div>
+            <div class="travel-transport-presets" aria-label="Quick-add transport costs">
+              <strong>Quick-add transport</strong>
+              <div>
+                <button type="button" data-transport-preset="fuel" data-transport-type="own-car">Fuel</button>
+                <button type="button" data-transport-preset="tolls" data-transport-type="manual">Tolls</button>
+                <button type="button" data-transport-preset="parking" data-transport-type="manual">Parking</button>
+                <button type="button" data-transport-preset="ferry" data-transport-type="boat">Ferry</button>
+                <button type="button" data-transport-preset="bus/train" data-transport-type="public-transit">Bus / train</button>
+                <button type="button" data-transport-preset="taxi" data-transport-type="taxi">Taxi</button>
+              </div>
+              <small>Select a preset to prefill a trip cost. Enter your own estimated price below.</small>
             </div>
             <div class="travel-expense-form">
               <label>
-                Expense
+                Cost name
                 <input id="travelExpenseTitle" type="text" maxlength="80" placeholder="Train ticket">
               </label>
               <label>
-                Amount
+                Date (optional)
+                <input id="travelExpenseDate" type="date" aria-describedby="travelExpenseDateHint">
+                <small id="travelExpenseDateHint">Match this cost to a day in your itinerary.</small>
+              </label>
+              <label>
+                Estimated cost
+                <input id="travelExpenseEstimate" type="number" min="0" step="0.01" placeholder="60">
+              </label>
+              <label>
+                Actual cost paid (optional)
                 <input id="travelExpenseAmount" type="number" min="0" step="0.01" placeholder="45">
               </label>
               <label>
@@ -861,8 +945,32 @@
                   <option value="other">Other</option>
                 </select>
               </label>
-              <button type="button" id="addTravelExpense">Add expense</button>
+              <label>
+                Transport type
+                <select id="travelExpenseTransportType">
+                  <option value="manual">Manual estimate</option>
+                  <option value="own-car">Own car · fuel calculator</option>
+                  <option value="public-transit">Public transport</option>
+                  <option value="boat">Boat or ferry</option>
+                  <option value="taxi">Taxi or rideshare</option>
+                  <option value="other">Other transport</option>
+                </select>
+              </label>
+              <fieldset class="travel-car-estimator" id="travelCarEstimator" hidden>
+                <legend>Estimate own-car fuel cost</legend>
+                <label>Round-trip distance (km)<input id="travelCarDistance" type="number" min="0" step="0.1" placeholder="120"></label>
+                <label>Fuel efficiency (km/L)<input id="travelCarEfficiency" type="number" min="0.1" step="0.1" placeholder="12"></label>
+                <label>Fuel price per liter<input id="travelCarFuelPrice" type="number" min="0" step="0.01" placeholder="65"></label>
+                <label>Tolls and parking (optional)<input id="travelCarExtras" type="number" min="0" step="0.01" placeholder="0"></label>
+                <p id="travelCarEstimateStatus" role="status" aria-live="polite">Enter distance, fuel efficiency, and fuel price to calculate an estimate.</p>
+              </fieldset>
+              <fieldset class="travel-expense-participants" id="travelExpenseParticipants">
+                <legend>Split this cost among</legend>
+                <div id="travelExpenseParticipantOptions"></div>
+              </fieldset>
+              <button type="button" id="addTravelExpense">Add cost</button>
             </div>
+            <p class="travel-expense-hint">Manual tracking only: Handy does not book, charge, or transfer money. Add an estimate now and record what you paid later.</p>
             <ul class="travel-expense-list" id="travelExpenseList"></ul>
           </div>
           </details>
